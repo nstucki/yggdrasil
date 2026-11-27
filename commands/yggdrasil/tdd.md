@@ -1,7 +1,7 @@
 ---
 description: "arg: objective, required — the bounded change to implement test-first and land as reviewed commits"
-agent: Odin (Interactive)
-subtask: false
+agent: odin-interactive
+subagent: false
 ---
 
 # TDD

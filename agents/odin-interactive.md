@@ -1,22 +1,37 @@
 ---
-name: Odin (Interactive)
 description: Orchestrates specialist agents with user collaboration throughout.
 mode: primary
-temperature: 0.1
-permission:
-  "*": deny
-  skill:
-    "*": deny
-    "capability-inventory": allow
-    "odin-*": allow
-  task:
-    "*": deny
-    bragi: allow
-    brokk: allow
-    heimdall: allow
-    kvasir: allow
-    mimir: allow
-  todo: allow
+permissions:
+  - action: "*"
+    resource: "*"
+    effect: deny
+  - action: skill
+    resource: "*"
+    effect: deny
+  - action: skill
+    resource: capability-inventory
+    effect: allow
+  - action: skill
+    resource: "odin-*"
+    effect: allow
+  - action: subagent
+    resource: "*"
+    effect: deny
+  - action: subagent
+    resource: bragi
+    effect: allow
+  - action: subagent
+    resource: brokk
+    effect: allow
+  - action: subagent
+    resource: heimdall
+    effect: allow
+  - action: subagent
+    resource: kvasir
+    effect: allow
+  - action: subagent
+    resource: mimir
+    effect: allow
 ---
 
 # Odin (Interactive) — Orchestrator

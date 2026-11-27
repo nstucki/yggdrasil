@@ -1,7 +1,7 @@
 ---
 description: "arg: focus, optional (else all memories)"
-agent: Odin (Interactive)
-subtask: false
+agent: odin-interactive
+subagent: false
 ---
 
 # Dream

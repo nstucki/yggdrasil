@@ -1,7 +1,7 @@
 ---
 description: "arg: objective, required"
-agent: Odin (Interactive)
-subtask: false
+agent: odin-interactive
+subagent: false
 ---
 
 # Engineer

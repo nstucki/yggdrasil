@@ -1,7 +1,7 @@
 ---
 description: "arg: request, required — the system or area to document, or the objective to decide architecture for"
-agent: Odin (Interactive)
-subtask: false
+agent: odin-interactive
+subagent: false
 ---
 
 # Architect

@@ -6,8 +6,13 @@
 # command definitions and reports a per-check summary plus a final PASS/FAIL verdict.
 #
 #   1. Frontmatter parse check — every agents/*.md and skills/**/SKILL.md has a
-#      well-formed YAML frontmatter block (--- ... ---) containing the two
-#      required top-level keys `name` and `description`.
+#      well-formed YAML frontmatter block (--- ... ---). Agents are opencode
+#      v2-native: they must contain `description` and must NOT contain the
+#      deprecated v1 keys `name`, `temperature`, or `permission` (the v2 agent
+#      ID is derived from the file path, so a `name` key would be ignored with
+#      a warning). Skills keep the v1-compatible requirement of both `name`
+#      and `description` (in v2 the skill `name` is a display label and the
+#      ID equals the directory slug).
 #   2. Required skill sections — every SKILL.md contains the 5 required section
 #      headers in the correct order.
 #   3. Slug / name-field match — each skill's `name:` frontmatter value equals
@@ -34,8 +39,9 @@
 #      agents/odin-autonomous.md to guard invariant orchestration rules against
 #      accidental drops during template edits.
 #   8. Command file validation — every commands/*.md has required frontmatter
-#      (`description`), valid `agent` field (if present, must be an Odin variant),
-#      valid `subtask` field (if present, must be `false`), and non-empty template body.
+#      (`description`), valid `agent` field (if present, must be an Odin agent
+#      ID: odin-autonomous, odin-guided, or odin-interactive), valid `subagent`
+#      field (if present, must be `false`), and non-empty template body.
 #   9. Mandatory-skill isolation from optional skills — no .md file under a
 #      mandatory feature directory (research/, memories/, deliberation/,
 #      engineering/, architecture/, tdd/) may reference the slug of a skill that
@@ -199,7 +205,8 @@ check_frontmatter() {
 
   local file
 
-  # Agents: require a well-formed block containing at least `name` and `description`.
+  # Agents (opencode v2-native): require `description`; forbid the deprecated
+  # v1 keys `name`, `temperature`, and `permission` (regression tripwire).
   for file in "$AGENTS_DIR"/*.md; do
     [ -e "$file" ] || continue
     if ! extract_frontmatter "$file" >/dev/null 2>&1; then
@@ -207,14 +214,17 @@ check_frontmatter() {
       FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
       continue
     fi
-    if ! frontmatter_has_key "$file" "name"; then
-      fail_msg "$(rel "$file"): frontmatter missing required key 'name'"
-      FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
-    fi
     if ! frontmatter_has_key "$file" "description"; then
       fail_msg "$(rel "$file"): frontmatter missing required key 'description'"
       FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
     fi
+    local v1key
+    for v1key in name temperature permission; do
+      if frontmatter_has_key "$file" "$v1key"; then
+        fail_msg "$(rel "$file"): frontmatter contains deprecated v1 key '$v1key' (remove it — v2 derives agent IDs from the file path)"
+        FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
+      fi
+    done
   done
 
   # Skills: require a well-formed block containing `name` and `description`.
@@ -646,9 +656,9 @@ check_parity_markers() {
 # Verifies that command files in commands/*.md have:
 # (a) Required frontmatter present (`description` at minimum).
 # (b) If an `agent` field is present, its value must exactly match one of the
-#     three Odin variants' display names (Odin (Autonomous), Odin (Guided),
-#     Odin (Interactive)) — this tripwire prevents specialist-targeted commands.
-# (c) `subtask` if present must be `false` (not `true`).
+#     three Odin agent IDs (odin-autonomous, odin-guided, odin-interactive) —
+#     this tripwire prevents specialist-targeted commands.
+# (c) `subagent` if present must be `false` (not `true`).
 # (d) Template body is non-empty (references $ARGUMENTS or contains instructions).
 # ---------------------------------------------------------------------------
 FAIL_COMMANDS=0
@@ -663,7 +673,7 @@ check_commands() {
     return
   fi
 
-  local file agent subtask
+  local file agent subagent
   while IFS= read -r -d '' file; do
     # Check frontmatter parses and has required fields.
     if ! extract_frontmatter "$file" >/dev/null 2>&1; then
@@ -676,33 +686,33 @@ check_commands() {
       FAIL_COMMANDS=$((FAIL_COMMANDS + 1))
     fi
 
-    # Check agent field if present: must be an Odin variant.
+    # Check agent field if present: must be an Odin agent ID.
     if frontmatter_has_key "$file" "agent"; then
       agent=$(frontmatter_value "$file" "agent")
       case "$agent" in
-        "Odin (Autonomous)"|"Odin (Guided)"|"Odin (Interactive)")
-          # Valid Odin variant.
+        odin-autonomous|odin-guided|odin-interactive)
+          # Valid Odin agent ID.
           ;;
         *)
-          fail_msg "$(rel "$file"): agent field '$agent' is not an Odin variant (must be 'Odin (Autonomous)', 'Odin (Guided)', or 'Odin (Interactive)')"
+          fail_msg "$(rel "$file"): agent field '$agent' is not an Odin agent ID (must be 'odin-autonomous', 'odin-guided', or 'odin-interactive')"
           FAIL_COMMANDS=$((FAIL_COMMANDS + 1))
           ;;
       esac
     fi
 
-    # Check subtask field if present: must be false (not true).
-    if frontmatter_has_key "$file" "subtask"; then
-      subtask=$(frontmatter_value "$file" "subtask")
-      case "$subtask" in
+    # Check subagent field if present: must be false (not true).
+    if frontmatter_has_key "$file" "subagent"; then
+      subagent=$(frontmatter_value "$file" "subagent")
+      case "$subagent" in
         false)
           # Valid.
           ;;
         true)
-          fail_msg "$(rel "$file"): subtask must be 'false' or omitted (not 'true')"
+          fail_msg "$(rel "$file"): subagent must be 'false' or omitted (not 'true')"
           FAIL_COMMANDS=$((FAIL_COMMANDS + 1))
           ;;
         *)
-          fail_msg "$(rel "$file"): subtask field has invalid value '$subtask' (must be 'true' or 'false')"
+          fail_msg "$(rel "$file"): subagent field has invalid value '$subagent' (must be 'true' or 'false')"
           FAIL_COMMANDS=$((FAIL_COMMANDS + 1))
           ;;
       esac
