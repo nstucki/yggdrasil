@@ -1,6 +1,6 @@
 # ADR-0006: Trigger-gated packaged workflows carried as Odin-prefixed skills
 
-- **Status:** Accepted
+- **Status:** Accepted — superseded in part by ADR-0025
 - **Date:** 2026-09-20
 - **Kind:** as-is (inferred from `agents/odin-autonomous.md:8-11, 114, 172-219`; `skills/architecture/odin-architecture-workflow/SKILL.md:1-12, 60-63`; `skills/research/odin-research-workflow/SKILL.md:1-53`; `commands/yggdrasil/research.md:1-13`)
 

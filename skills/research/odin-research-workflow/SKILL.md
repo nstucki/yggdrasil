@@ -15,7 +15,7 @@ The workflow packages the "(Kvasir Plan/Reconsider → Research A → Review ∥
 
 ## When to Use
 
-- When the Research check verdict is **invoke** — via the `/yggdrasil/research` command or explicit research/investigate/analyze-into language in the request, per the Trigger Thresholds in your Communication Policy.
+- When the Research check's determination is **invoke** — via the `/yggdrasil/research` command or explicit research/investigate/analyze-into language in the request, per the Trigger Thresholds in your Communication Policy.
 
 This workflow carries its own mandatory Kvasir consultation as step 1 (the decomposition).
 

@@ -15,7 +15,7 @@ This skill is the dispatch doctrine; the five `bragi-council-deliberation-*` per
 
 ## When to Use
 
-When the Deliberation check verdict is **invoke** — via the `/yggdrasil/deliberate` command, explicit multi-perspective language in the request, or a user-confirmed suggestion, per the Trigger Thresholds in your Communication Policy.
+When the Deliberation check's determination is **invoke** — via the `/yggdrasil/deliberate` command, explicit multi-perspective language in the request, or a user-confirmed suggestion, per the Trigger Thresholds in your Communication Policy.
 
 ## Workflow
 

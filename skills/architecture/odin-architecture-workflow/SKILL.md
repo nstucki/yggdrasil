@@ -15,17 +15,13 @@ Define the orchestration doctrine for the Architecture workflow — a trigger-ga
 
 This skill is dispatch doctrine only. `mimir-architecture-context`, `kvasir-software-architecture`, `heimdall-architecture-review`, and `brokk-architecture-persistence` are the per-step methodologies, loaded by the dispatched sessions themselves. Briefs name the skill, the inputs, and the output to write — **never the method**.
 
-**Fixed Deliverable (per § Deliverables and § Deliverable Determination in your system prompt):** a Response (drafted by Bragi, step 5) and an Artifact (the persisted arc42 directory — a folder per section holding its documents and index, the decision records in their own folder, and the top index):
+**Fixed Deliverable (per § Deliverables and § Deliverable Determination in your system prompt):** a Response (drafted by Bragi, step 5) and an Artifact — the persisted arc42 directory (a folder per section holding its documents and index, the decision records in their own folder, and the top index; absent only when the user declined persistence or a review blocked the run). The determination's source is `workflow-fixed`; the determination itself is internal reasoning carried into the Final Review Gate brief, never a line in user-visible output.
 
-```text
-Deliverable: response=yes, artifact=yes — persisted arc42 directory (absent only when the user declined persistence or a review blocked the run), source=workflow-fixed
-```
-
-**Kvasir Consultation Check:** this workflow is exempt (`Kvasir check: substantive Subtasks=<n>, criteria=<…> → skip — packaged workflow`). Its strategic consultation is internal — the drafting step — and its ratification checkpoint is the user's steering point. Mid-Execution Consultation and Failed Review Classification remain in force inside the workflow.
+**Kvasir Consultation Check:** this workflow is exempt — the Check applies to plans Odin composes, not to packaged workflows. Its strategic consultation is internal — the drafting step — and its ratification checkpoint is the user's steering point. Mid-Execution Consultation and Failed Review Classification remain in force inside the workflow.
 
 ## When to Use
 
-- When the Architecture check verdict is **invoke** — via the `/yggdrasil/architect` command, explicit document-the-architecture, as-is, arc42, decision-record, or decide-the-architecture language, or a user-accepted suggestion, per the Trigger Thresholds in your Communication Policy.
+- When the Architecture check's determination is **invoke** — via the `/yggdrasil/architect` command, explicit document-the-architecture, as-is, arc42, decision-record, or decide-the-architecture language, or a user-accepted suggestion, per the Trigger Thresholds in your Communication Policy.
 - **As a stage of a larger plan:** run this workflow to completion, exactly as you run Research or Deliberation. No request line and no result line exist.
 
 **Firing criteria** — when architecture work is warranted at all. It fires when ANY: architecture, a decision record, or arc42 documentation is asked for; a change introduces components, modules, or services, or crosses a module boundary; a change adds an integration, a persistence mechanism, a schema change, or a dependency; multiple viable structural approaches carry material trade-offs; non-functional requirements drive the design. It fires **without exception whenever two or more work packages are expected** — the split is an architecture decision and the packages need the contracts §5 specifies. Skip when the change fits the existing structure and one package suffices, or the user declines.

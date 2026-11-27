@@ -39,10 +39,13 @@
 #      heimdall, kvasir, bragi — case-insensitive, whole-word match). Also verifies the
 #      repo's config-home/custom-capabilities.yaml and skills/shared/ remain empty (no custom tool
 #      grants or generated files in the repo).
-#   7. Odin agent invariant markers (rule strings present in generated agent) —
-#      a curated list of distinctive strings (invariant markers) must appear in
-#      agents/odin-autonomous.md to guard invariant orchestration rules against
-#      accidental drops during template edits.
+#   7. Odin agent invariant markers (rule strings present in generated agent;
+#      removed verdict grammars absent everywhere) — a curated list of
+#      distinctive strings (invariant markers) must appear in
+#      agents/odin-autonomous.md to guard invariant orchestration rules
+#      against accidental drops during template edits, and the removed
+#      internal-verdict grammar strings must stay absent from the generator
+#      sources, the generated agents, and every skill file.
 #   8. Command file validation — every commands/*.md has required frontmatter
 #      (`description`), an `agent` field pinned to exactly
 #      `yggdrasil/odin-interactive` (the v2 path-derived ID of the installed
@@ -632,6 +635,13 @@ check_capabilities() {
 # against accidental drops during template edits — the generated file is
 # byte-identical to the source template, so a missing marker indicates the
 # template's rule wording changed without a corresponding marker-list update.
+#
+# The check also verifies the inverse: the quotable one-line internal-verdict
+# grammars (Deliverable/Kvasir/workflow-check formats) were removed from the
+# doctrine because they leaked into user-visible output as copyable templates
+# (ADR-0025). Those literals must stay absent from the Odin generator sources,
+# the generated agents, and every skill file; this script is their only
+# legitimate holder.
 # ---------------------------------------------------------------------------
 check_parity_markers() {
   heading "Check 7: Odin agent invariant markers"
@@ -647,10 +657,10 @@ check_parity_markers() {
   # Invariant marker list: each marker must appear (case-insensitive fixed-string
   # match) in odin-autonomous.md.
   #
-  # Selection principle: markers are stable tokens (path templates, verdict
-  # grammar, named hard-rule identifiers) that are never legitimately reworded —
-  # not doctrinal prose, which changes as the prompts evolve. Any deliberate
-  # edit to marked content must update this list in the same commit.
+  # Selection principle: markers are stable tokens (path templates, named
+  # hard-rule identifiers) that are never legitimately reworded — not doctrinal
+  # prose, which changes as the prompts evolve. Any deliberate edit to marked
+  # content must update this list in the same commit.
   # Listed in document order of agents/odin-autonomous.md.
   local markers=(
     # Boundaries — artifact-routing discipline
@@ -662,21 +672,27 @@ check_parity_markers() {
     "leads, not ground truth"
     # Session-reuse: Final Review Gate independence
     "fresh Heimdall session"
-     # Kvasir Consultation Check verdict grammar
-     "substantive Subtasks="
-     # Review Mechanics — mandatory producer review, self-review ban,
-     # baseline pinning, verdict grammar
+    # Role Discipline — lexical verdict-syntax guardrail
+    "never contain internal verdict syntax"
+    # Workflows — compact trigger table + skill-first load rule
+    "Explicit language → invoke"
+    "would split into two or more work packages"
+    "load the workflow's skill before planning or dispatching anything"
+    # Review Mechanics — mandatory producer review, self-review ban,
+    # baseline pinning, verdict grammar
     "receives a dedicated Heimdall review"
     "never itself re-reviewed"
     "Pin the review baseline"
     "PASS-WITH-NOTES"
+    # Final Review Gate — delivery hard rule, ground-truth verification,
+    # leak-detection criterion
+    "No Deliverable reaches the user without passing"
+    "verify claims against verifiable ground truth"
+    "no leaked internal-verdict syntax"
     # Failed Review Classification — disputed-findings hard rule,
     # baseline-error doctrine
     "no bypassing specialist review"
     "Baseline error"
-     # Final Review Gate — delivery hard rule, ground-truth verification
-     "No Deliverable reaches the user without passing"
-     "verify claims against verifiable ground truth"
     # Communication Policy — no silent degradation
     "undocumented abandonment"
   )
@@ -690,8 +706,39 @@ check_parity_markers() {
     fi
   done
 
+  # Forbidden verdict-grammar markers: the removed internal-verdict format
+  # strings. Each must be absent (case-insensitive fixed-string match) from
+  # the Odin generator sources, the generated agents, and every skill file.
+  # Any hit means a quotable verdict grammar crept back into the doctrine.
+  local forbidden_markers=(
+    "Deliverable: response="
+    "substantive Subtasks="
+    "Deliberation check:"
+    "Research check:"
+    "Architecture check:"
+    "TDD check:"
+    "Engineering check:"
+  )
+
+  local scan_file
+  for scan_file in \
+    "$SCRIPT_DIR/odin-generator/shared-body.template.md" \
+    "$SCRIPT_DIR/odin-generator/preamble.template.md" \
+    "$SCRIPT_DIR"/odin-generator/communication-policy-*.fragment.md \
+    "$AGENTS_DIR"/odin-*.md \
+    "$SKILLS_DIR"/*/*/SKILL.md
+  do
+    [ -f "$scan_file" ] || continue
+    for marker in "${forbidden_markers[@]}"; do
+      if grep -iF "$marker" "$scan_file" >/dev/null 2>&1; then
+        fail_msg "$(rel "$scan_file"): forbidden verdict-grammar marker present: '$marker'"
+        FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
+      fi
+    done
+  done
+
   if [ "$FAIL_PARITY_MARKERS" -eq 0 ]; then
-    pass_msg "all ${#markers[@]} invariant markers present in odin-autonomous.md"
+    pass_msg "all ${#markers[@]} invariant markers present in odin-autonomous.md; no forbidden verdict-grammar markers in template, agents, or skills"
   else
     info_msg "${C_RED}${FAIL_PARITY_MARKERS} invariant marker failure(s)${C_RESET}"
   fi

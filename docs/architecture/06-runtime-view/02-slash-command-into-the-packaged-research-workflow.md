@@ -2,7 +2,7 @@
 
 _Part of [Yggdrasil — Architecture (arc42)](../README.md) · [§6](README.md)._
 
-The command path, using `/yggdrasil/research` as the instance. Read from `commands/yggdrasil/research.md:1-13`, `agents/odin-autonomous.md:172-199, 298`, and `skills/research/odin-research-workflow/SKILL.md:22-38` (via the context Workfile). Realizes goals 1 and 4.
+The command path, using `/yggdrasil/research` as the instance. Read from `commands/yggdrasil/research.md:1-13`, `agents/odin-autonomous.md:168-188, 268`, and `skills/research/odin-research-workflow/SKILL.md:22-38` (via the context Workfile). Realizes goals 1 and 4.
 
 ```mermaid
 sequenceDiagram
@@ -17,7 +17,7 @@ sequenceDiagram
 
     U->>C: /yggdrasil/research "topic"
     C->>O: agent: yggdrasil/odin-interactive — Topic: $ARGUMENTS — load odin-research-workflow
-    O->>O: "Research check: command=yes → invoke" — "Kvasir check: skip — packaged workflow"
+    O->>O: research trigger → invoke (command); Kvasir check exempt — packaged workflow
     O->>O: load odin-research-workflow skill
     O->>K: step 1 — decompose into parallel clusters
     K-->>O: cluster plan
@@ -41,4 +41,4 @@ sequenceDiagram
     O-->>U: Deliverable
 ```
 
-**Error path actually taken.** A `BLOCKED` stream review resumes the Mimir session once; if it stays blocked, the workflow stops and surfaces the failure rather than proceeding to the report on unreviewed material (context Workfile § Cross-cutting Concepts item 8; `agents/odin-autonomous.md:267-279`). The plan checkpoint's pause behavior is a Communication Policy threshold: Autonomous auto-proceeds and rides the summary on the final disclosure (`agents/odin-autonomous.md:298`).
+**Error path actually taken.** A `BLOCKED` stream review resumes the Mimir session once; if it stays blocked, the workflow stops and surfaces the failure rather than proceeding to the report on unreviewed material (context Workfile § Cross-cutting Concepts item 8; `agents/odin-autonomous.md:237-248`). The plan checkpoint's pause behavior is a Communication Policy threshold: Autonomous auto-proceeds and rides the summary on the final disclosure (`agents/odin-autonomous.md:268`).

@@ -2,7 +2,7 @@
 
 _Part of [Yggdrasil — Architecture (arc42)](../README.md) · [§6](README.md)._
 
-The only write path into `.yggdrasil-memory/`. Read from `agents/odin-autonomous.md:84-90`, `skills/memories/odin-memory-system/SKILL.md:24-31, 57-61`, and `skills/memories/brokk-memory-curation/SKILL.md:91-110` (via the context Workfile). Realizes goals 4 and 1.
+The only write path into `.yggdrasil-memory/`. Read from `agents/odin-autonomous.md:86-92`, `skills/memories/odin-memory-system/SKILL.md:24-31, 57-61`, and `skills/memories/brokk-memory-curation/SKILL.md:91-110` (via the context Workfile). Realizes goals 4 and 1.
 
 ```mermaid
 sequenceDiagram
