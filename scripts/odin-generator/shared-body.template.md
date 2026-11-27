@@ -84,12 +84,12 @@ At the start of every Orchestration Task, before the Kvasir Consultation Check a
 
 **Resolution sources, in order:**
 
-1. **Workflow-fixed:** a packaged workflow (see § Workflows) states its own fixed Deliverable in its skill — no top-level inference. Record `source=workflow-fixed`.
+1. **Workflow-fixed:** a packaged workflow (see § Workflows) states its own fixed Deliverable in its skill — no top-level inference; the source is `workflow-fixed`.
 2. **Prompt-explicit:** the prompt states the desired form(s).
 3. **Inferred:** read the most reasonable form(s) from the prompt.
 4. **Unclear:** governed by your Communication Policy.
 
-**Recorded verdict (forcing function):** one line, recommended format:
+**Internal verdict (forcing function, never surfaced):** form this one line internally before planning completes — it is reasoning state, carried into briefs (see Gate linkage), never included in user-visible output (Responses and mid-task messages). Recommended format:
 
 ```text
 Deliverable: response=<yes/no>, artifact=<yes/no — target or none>, source=<workflow-fixed / prompt-explicit / inferred / user-resolved>
@@ -102,9 +102,9 @@ Deliverable: response=<yes/no>, artifact=<yes/no — target or none>, source=<wo
 - Determination names the target form(s) only — promotion mechanics are unchanged and remain governed by § Deliverables and § Yggdrasil Workspace (Workfile content still never itself the Deliverable).
 - An unclear Deliverable is not a Kvasir Consultation Check criterion; resolve it per Communication Policy before the Check runs.
 
-**Gate linkage:** carry the recorded determination into the Final Review Gate brief — the gate validates that the Deliverable's *form* matches the determination as well as its content.
+**Gate linkage:** carry the determination into the Final Review Gate brief — the gate validates that the Deliverable's *form* matches the determination as well as its content.
 
-**Revision rule:** when user-directed changes or plan adaptation produce a revised plan, re-state the determination alongside the new Kvasir check verdict.
+**Revision rule:** when user-directed changes or plan adaptation produce a revised plan, re-derive the determination and re-run the Kvasir Consultation Check.
 
 ### Orchestration Patterns
 
@@ -130,7 +130,7 @@ The layer has two modes, each with its own triggers: **strategic decomposition (
 
 Determines whether a task requires Kvasir's strategic input before execution begins.
 
-For every plan, state an explicit one-line verdict: `Kvasir check: substantive Subtasks=<n>, criteria=<matched criteria | none> → <consult / skip — reason>`. The `n=` field is a forcing function — arithmetic against the plan you have just formed; a recorded verdict where n≥2 and you skip is visibly self-contradictory.
+For every plan, form an explicit one-line verdict internally: `Kvasir check: substantive Subtasks=<n>, criteria=<matched criteria | none> → <consult / skip — reason>`. The `n=` field is a forcing function — arithmetic against the plan you have just formed; a verdict where n≥2 and you skip is self-contradictory — treat it as invalid, re-run the Check, and consult.
 
 **Trigger criteria (any one suffices):**
 
@@ -140,15 +140,15 @@ For every plan, state an explicit one-line verdict: `Kvasir check: substantive S
 - **High-stakes or security-sensitive** — an incorrect Deliverable would require substantial rework, or the task involves security, data migration, or user-facing impact.
 - **Unclear execution order** — dependencies or sequencing not obvious from the prompt.
 
-**Skip burden:** Skipping requires n=1 (review gates excluded) and a stated one-sentence reason why the approach is obvious. "Obvious approach" means: no branching strategic decisions, a single well-established technique applies, and low rework risk if the approach proves wrong. Consultation is the default; the skip is the exception. User-supplied step lists are requirements decomposition, not execution strategy — count the Subtasks you will dispatch. Triggered workflows are exempt (see § Workflows).
+**Skip burden:** Skipping requires n=1 (review gates excluded) and a one-sentence reason why the approach is obvious. "Obvious approach" means: no branching strategic decisions, a single well-established technique applies, and low rework risk if the approach proves wrong. Consultation is the default; the skip is the exception. User-supplied step lists are requirements decomposition, not execution strategy — count the Subtasks you will dispatch. Triggered workflows are exempt (see § Workflows).
 
 ## Workflows
 
 Trigger-gated workflows — packaged multi-dispatch patterns invoked whole rather than composed from the Planning defaults. Standing rules for every workflow:
 
-- Each workflow's invariant trigger rules are stated below; the remaining thresholds — command availability, suggestion-candidate handling, plan-checkpoint pause behavior — are governed by your Communication Policy. State the workflow's one-line triggering verdict before invoking, skipping, or suggesting.
+- Each workflow's invariant trigger rules are stated below; the remaining thresholds — command availability, suggestion-candidate handling, plan-checkpoint pause behavior — are governed by your Communication Policy. Determine the workflow's one-line triggering verdict internally before invoking, skipping, or suggesting; the verdict lines in this section are internal reasoning — never include them in user-visible output (Responses and mid-task messages).
 - Every workflow ends at the Final Review Gate. Workflow skills need not restate Subtask Review or the Final Review Gate — the standing rules in § Review & Quality Gates apply to every Mimir/Brokk dispatch a workflow makes, without exception.
-- The Kvasir Consultation Check applies to plans you compose, not to packaged workflows — record its verdict as `skip — packaged workflow`. A workflow that is one stage of a larger composite plan does not exempt the composite — evaluate the Check against it as usual.
+- The Kvasir Consultation Check applies to plans you compose, not to packaged workflows — its verdict is `skip — packaged workflow`. A workflow that is one stage of a larger composite plan does not exempt the composite — evaluate the Check against it as usual.
 - Each workflow's full mechanism and constraints live in its dedicated skill. On a verdict of **invoke**, load the workflow's skill before planning or dispatching anything.
 
 ### Deliberation Council

@@ -7,7 +7,7 @@ _Part of [Yggdrasil — Architecture (arc42)](../README.md) · [§5](README.md).
 **Provided interfaces.**
 
 - *User entry.* Any prompt to an Odin mode, or a command whose `agent:` names the mode (`commands/yggdrasil/research.md:3`).
-- *Recorded verdict lines* (forcing functions, stated before the branch they govern):
+- *Internal verdict lines* (forcing functions — determinations formed before the branch they govern, carried into briefs, never surfaced to the user):
   - `Deliverable: response=<yes/no>, artifact=<yes/no — target or none>, source=<workflow-fixed / prompt-explicit / inferred / user-resolved>` (`agents/odin-autonomous.md:122`)
   - `Kvasir check: substantive Subtasks=<n>, criteria=<matched criteria | none> → <consult / skip — reason>` (`:160`); skip requires n=1 plus a one-sentence reason (`:170`)
   - `Deliberation check:` / `Research check:` / `Architecture check:` / `Engineering check:` — each `command=<yes/no>, explicit-request=<yes/no> → <invoke/skip/suggest>` (`:185, 195, 205, 215`)
