@@ -83,9 +83,9 @@ Patterns can be combined, repeated, or reordered as the task demands — for exa
 
    (Use `./setup.sh -y` for non-interactive installs. See [Installation](#installation) for custom paths and upgrades.)
 
-2. **Open a project** — in your terminal, `cd` into any project you want Yggdrasil to work on. OpenCode uses the current directory as its session workspace. Restart OpenCode (or start a new session) and the six agents appear in your agent selector.
+2. **Open a project** — in your terminal, `cd` into any project you want Yggdrasil to work on. OpenCode uses the current directory as its session workspace. Restart OpenCode (or start a new session) and the six agents appear in your agent selector under the `yggdrasil/` namespace (e.g. `yggdrasil/odin-interactive`).
 
-3. **Switch to Odin and make a request.** For example, switch to the **Odin (Interactive)** agent and say:
+3. **Switch to Odin and make a request.** For example, switch to the **`yggdrasil/odin-interactive`** agent and say:
 
    > *"Refactor the authentication middleware in this project. Start by researching the current structure, then propose an approach before implementing."*
 
@@ -95,7 +95,7 @@ Patterns can be combined, repeated, or reordered as the task demands — for exa
 
 ### Prerequisites
 
-- [OpenCode](https://github.com/sst/opencode) installed and configured (requires `~/.config/opencode/`).
+- [OpenCode](https://github.com/sst/opencode) **v2 or later** installed and configured (requires `~/.config/opencode/`). The shipped agent, command, and permission definitions use the **native opencode v2 format** (path-derived agent IDs, `permissions` rule arrays) — an opencode v1 binary cannot load them.
 
 ### Install
 
@@ -126,7 +126,7 @@ You'll be prompted for two choices: whether to copy the curated optional skills 
 Required (always installed, regardless of the prompt — Odin's workflow and Yggdrasil Memory mechanisms depend on them):
 
 - **Memory skills** (`odin-memory-system`, `brokk-memory-curation`) → `~/.config/opencode/skills/yggdrasil/memories/`
-- **Deliberation skills** (`odin-deliberation-council` and the five `bragi-council-deliberation-*` perspective skills) → `~/.config/opencode/skills/yggdrasil/deliberation/`
+- **Deliberation skills** (`odin-deliberation-council` and the six `bragi-council-deliberation-*` perspective skills) → `~/.config/opencode/skills/yggdrasil/deliberation/`
 - **Research skills** (`odin-research-workflow`, `kvasir-research-decomposition`, `mimir-research-convention`, `heimdall-research-review`, `bragi-research-report`) → `~/.config/opencode/skills/yggdrasil/research/`
 - **Architecture skills** (`odin-architecture-workflow`, `mimir-architecture-context`, `kvasir-software-architecture`, `heimdall-architecture-review`, `brokk-architecture-persistence`) → `~/.config/opencode/skills/yggdrasil/architecture/`
 - **Engineering skills** (`odin-engineering-workflow`, `bragi-business-analysis`) → `~/.config/opencode/skills/yggdrasil/engineering/`
@@ -315,7 +315,15 @@ For example, `$CONFIG_BASE/skills/yggdrasil/brokk/brokk-shell-scripting/SKILL.md
    $CONFIG_BASE/agents/yggdrasil/<agent-name>.md
    ```
 
-   Add the tool to the agent's `permission:` block (e.g., a new MCP or locally-available executable).
+   Add the tool to the agent's `permissions` rule array as an explicit allow — e.g. a new MCP tool `<server>_<tool>` or a locally-available executable:
+
+   ```yaml
+   permissions:
+     # … existing rules unchanged …
+     - {action: <server>_<tool>, resource: "*", effect: allow}
+   ```
+
+   (Rule order matters — the last matching rule wins; keep the deny-all first rule and add the new allow after it.)
 
 2. **Register the capability** in the installed custom-capabilities file:
 
@@ -474,9 +482,11 @@ To test a change to an agent or skill: edit the source file, run `scripts/valida
 
 2. **For subagent files** (bragi.md, brokk.md, heimdall.md, kvasir.md, mimir.md):
    - Edit the source templates in `scripts/subagent-generator/`:
-      - `{agent}.template.md` — agent-specific definition (frontmatter, Role, Responsibilities, Boundaries, Role Discipline, Workflow, etc.)
-      - `memory.fragment.md` — shared Yggdrasil Memory section (used by all agents)
-      - `workspace.fragment.md` — shared Yggdrasil Workspace section (used by all agents except Brokk)
+      - `{agent}.template.md` — agent-specific definition (frontmatter, Role, Responsibilities, Boundaries, Role Discipline)
+      - `workspace.fragment.md` — shared Yggdrasil Workspace section (used by all five subagents, including brokk)
+      - `tooling.fragment.md` — shared Workfile tooling section (used by the four Workfile authors: bragi, heimdall, kvasir, mimir)
+      - `memory.fragment.md` — shared Yggdrasil Memory section (used by all five subagents)
+      - `{agent}.workflow.template.md` — per-agent Workflow section, appended as the document's tail
    - Regenerate: `scripts/generate-subagents.sh`
    - Verify parity: `scripts/validate.sh` (Check 4) or `scripts/ci-smoke-subagent-generator.sh`
 

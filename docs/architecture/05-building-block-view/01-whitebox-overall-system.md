@@ -24,7 +24,7 @@ flowchart TB
         Inst["5.1.8 Installation Payload<br/>setup.sh · config-home/"]
     end
 
-    Cmd -- "agent: Odin (mode) + skill-load directive" --> Odin
+    Cmd -- "agent: yggdrasil/odin-interactive + skill-load directive" --> Odin
     Odin -- "task dispatch (brief)" --> Spec
     Odin -- "skill: capability-inventory, odin-*" --> WF
     Spec -- "skill: <role>-*" --> SK
