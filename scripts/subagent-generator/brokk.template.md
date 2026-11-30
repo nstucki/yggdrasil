@@ -20,6 +20,7 @@ permissions:
   - {action: shell, resource: "git rm*", effect: "allow"}
   - {action: shell, resource: "git mv*", effect: "allow"}
   - {action: shell, resource: "git commit -m*", effect: "allow"}
+  - {action: shell, resource: "git commit --dry-run*", effect: "allow"}
   - {action: shell, resource: "git stash", effect: "allow"}
   - {action: shell, resource: "git stash list", effect: "allow"}
   - {action: shell, resource: "git stash pop*", effect: "allow"}
