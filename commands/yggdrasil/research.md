@@ -1,6 +1,6 @@
 ---
 description: "arg: topic, required"
-agent: odin-interactive
+agent: yggdrasil/odin-interactive
 subagent: false
 ---
 

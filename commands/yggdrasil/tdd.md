@@ -1,6 +1,6 @@
 ---
 description: "arg: objective, required — the bounded change to implement test-first and land as reviewed commits"
-agent: odin-interactive
+agent: yggdrasil/odin-interactive
 subagent: false
 ---
 

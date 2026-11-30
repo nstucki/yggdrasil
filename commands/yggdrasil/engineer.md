@@ -1,6 +1,6 @@
 ---
 description: "arg: objective, required"
-agent: odin-interactive
+agent: yggdrasil/odin-interactive
 subagent: false
 ---
 

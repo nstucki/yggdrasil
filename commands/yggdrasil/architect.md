@@ -1,6 +1,6 @@
 ---
 description: "arg: request, required — the system or area to document, or the objective to decide architecture for"
-agent: odin-interactive
+agent: yggdrasil/odin-interactive
 subagent: false
 ---
 

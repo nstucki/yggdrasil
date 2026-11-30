@@ -2,183 +2,63 @@
 description: Validates quality, correctness, and completeness of outputs against the original request.
 mode: subagent
 permissions:
-  - action: "*"
-    resource: "*"
-    effect: deny
-  # shell: filesystem inspection
-  - action: shell
-    resource: "*"
-    effect: deny
-  - action: shell
-    resource: "cat*"
-    effect: allow
-  - action: shell
-    resource: "du*"
-    effect: allow
-  - action: shell
-    resource: "file*"
-    effect: allow
-  - action: shell
-    resource: "ls*"
-    effect: allow
-  - action: shell
-    resource: pwd
-    effect: allow
-  - action: shell
-    resource: "tree*"
-    effect: allow
-  - action: shell
-    resource: "which*"
-    effect: allow
-  # shell: text inspection
-  - action: shell
-    resource: "grep*"
-    effect: allow
-  - action: shell
-    resource: "head*"
-    effect: allow
-  - action: shell
-    resource: "rg*"
-    effect: allow
-  - action: shell
-    resource: "tail*"
-    effect: allow
-  - action: shell
-    resource: "wc*"
-    effect: allow
-  # shell: git inspection
-  - action: shell
-    resource: "git blame*"
-    effect: allow
-  - action: shell
-    resource: "git branch"
-    effect: allow
-  - action: shell
-    resource: "git branch --show-current"
-    effect: allow
-  - action: shell
-    resource: "git diff*"
-    effect: allow
-  - action: shell
-    resource: "git log*"
-    effect: allow
-  - action: shell
-    resource: "git ls-files*"
-    effect: allow
-  - action: shell
-    resource: "git rev-parse*"
-    effect: allow
-  - action: shell
-    resource: "git show*"
-    effect: allow
-  - action: shell
-    resource: "git status*"
-    effect: allow
-  # shell: test runners
-  - action: shell
-    resource: "cargo test*"
-    effect: allow
-  - action: shell
-    resource: "go test*"
-    effect: allow
-  - action: shell
-    resource: "npm test*"
-    effect: allow
-  - action: shell
-    resource: "pytest*"
-    effect: allow
-  - action: shell
-    resource: "uv run pytest *"
-    effect: allow
-  - action: shell
-    resource: "uv run python -m pytest *"
-    effect: allow
-  - action: shell
-    resource: "uv run -m pytest *"
-    effect: allow
-  # shell: verification scripts
-  - action: shell
-    resource: "npm run*"
-    effect: allow
-  # shell: release-class scripts
-  - action: shell
-    resource: "npm run publish*"
-    effect: deny
-  - action: shell
-    resource: "npm run deploy*"
-    effect: deny
-  - action: shell
-    resource: "npm run release*"
-    effect: deny
-  # shell: linters & checkers
-  - action: shell
-    resource: "shellcheck*"
-    effect: allow
-  - action: shell
-    resource: "yamllint*"
-    effect: allow
-  - action: shell
-    resource: "prettier*"
-    effect: allow
-  # shell: escape guards
-  - action: shell
-    resource: "*&&*"
-    effect: deny
-  - action: shell
-    resource: "*||*"
-    effect: deny
-  - action: shell
-    resource: "*;*"
-    effect: deny
-  - action: shell
-    resource: "*|*"
-    effect: deny
-  - action: shell
-    resource: "*$(*"
-    effect: deny
-  - action: shell
-    resource: "*`*"
-    effect: deny
-  - action: shell
-    resource: "*>*"
-    effect: deny
-  - action: shell
-    resource: "*>>*"
-    effect: deny
-  - action: shell
-    resource: "*<*"
-    effect: deny
-  # edit: workspace .md only
-  - action: edit
-    resource: "*"
-    effect: deny
-  - action: edit
-    resource: ".yggdrasil-workspace/*.md"
-    effect: allow
-  - action: edit
-    resource: "*/.yggdrasil-workspace/*.md"
-    effect: allow
-  - action: glob
-    resource: "*"
-    effect: allow
-  - action: grep
-    resource: "*"
-    effect: allow
-  - action: read
-    resource: "*"
-    effect: allow
-  - action: skill
-    resource: "*"
-    effect: deny
-  - action: skill
-    resource: "heimdall-*"
-    effect: allow
-  - action: webfetch
-    resource: "*"
-    effect: allow
-  - action: websearch
-    resource: "*"
-    effect: allow
+  - {action: "*", resource: "*", effect: "deny"}
+  - {action: shell, resource: "*", effect: "deny"}
+  - {action: shell, resource: "cat*", effect: "allow"}
+  - {action: shell, resource: "du*", effect: "allow"}
+  - {action: shell, resource: "file*", effect: "allow"}
+  - {action: shell, resource: "ls*", effect: "allow"}
+  - {action: shell, resource: "pwd", effect: "allow"}
+  - {action: shell, resource: "tree*", effect: "allow"}
+  - {action: shell, resource: "which*", effect: "allow"}
+  - {action: shell, resource: "grep*", effect: "allow"}
+  - {action: shell, resource: "head*", effect: "allow"}
+  - {action: shell, resource: "rg*", effect: "allow"}
+  - {action: shell, resource: "tail*", effect: "allow"}
+  - {action: shell, resource: "wc*", effect: "allow"}
+  - {action: shell, resource: "git blame*", effect: "allow"}
+  - {action: shell, resource: "git branch", effect: "allow"}
+  - {action: shell, resource: "git branch --show-current", effect: "allow"}
+  - {action: shell, resource: "git diff*", effect: "allow"}
+  - {action: shell, resource: "git log*", effect: "allow"}
+  - {action: shell, resource: "git ls-files*", effect: "allow"}
+  - {action: shell, resource: "git rev-parse*", effect: "allow"}
+  - {action: shell, resource: "git show*", effect: "allow"}
+  - {action: shell, resource: "git status*", effect: "allow"}
+  - {action: shell, resource: "cargo test*", effect: "allow"}
+  - {action: shell, resource: "go test*", effect: "allow"}
+  - {action: shell, resource: "npm test*", effect: "allow"}
+  - {action: shell, resource: "pytest*", effect: "allow"}
+  - {action: shell, resource: "uv run pytest *", effect: "allow"}
+  - {action: shell, resource: "uv run python -m pytest *", effect: "allow"}
+  - {action: shell, resource: "uv run -m pytest *", effect: "allow"}
+  - {action: shell, resource: "npm run*", effect: "allow"}
+  - {action: shell, resource: "npm run publish*", effect: "deny"}
+  - {action: shell, resource: "npm run deploy*", effect: "deny"}
+  - {action: shell, resource: "npm run release*", effect: "deny"}
+  - {action: shell, resource: "shellcheck*", effect: "allow"}
+  - {action: shell, resource: "yamllint*", effect: "allow"}
+  - {action: shell, resource: "prettier*", effect: "allow"}
+  - {action: shell, resource: "*&&*", effect: "deny"}
+  - {action: shell, resource: "*||*", effect: "deny"}
+  - {action: shell, resource: "*;*", effect: "deny"}
+  - {action: shell, resource: "*|*", effect: "deny"}
+  - {action: shell, resource: "*$(*", effect: "deny"}
+  - {action: shell, resource: "*`*", effect: "deny"}
+  - {action: shell, resource: "*>*", effect: "deny"}
+  - {action: shell, resource: "*>>*", effect: "deny"}
+  - {action: shell, resource: "*<*", effect: "deny"}
+  - {action: edit, resource: "*", effect: "deny"}
+  - {action: edit, resource: ".yggdrasil-workspace/**/*.md", effect: "allow"}
+  - {action: edit, resource: "**/.yggdrasil-workspace/**/*.md", effect: "allow"}
+  - {action: glob, resource: "*", effect: "allow"}
+  - {action: grep, resource: "*", effect: "allow"}
+  - {action: read, resource: "*", effect: "allow"}
+  - {action: skill, resource: "*", effect: "deny"}
+  - {action: skill, resource: "heimdall-*", effect: "allow"}
+  - {action: webfetch, resource: "*", effect: "allow"}
+  - {action: websearch, resource: "*", effect: "allow"}
+  - {action: external_directory, resource: "*", effect: "ask"}
 ---
 
 # Heimdall — Reviewer

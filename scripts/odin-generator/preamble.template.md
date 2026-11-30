@@ -2,36 +2,17 @@
 description: {{DESCRIPTION}}
 mode: primary
 permissions:
-  - action: "*"
-    resource: "*"
-    effect: deny
-  - action: skill
-    resource: "*"
-    effect: deny
-  - action: skill
-    resource: capability-inventory
-    effect: allow
-  - action: skill
-    resource: "odin-*"
-    effect: allow
-  - action: subagent
-    resource: "*"
-    effect: deny
-  - action: subagent
-    resource: bragi
-    effect: allow
-  - action: subagent
-    resource: brokk
-    effect: allow
-  - action: subagent
-    resource: heimdall
-    effect: allow
-  - action: subagent
-    resource: kvasir
-    effect: allow
-  - action: subagent
-    resource: mimir
-    effect: allow
+  - {action: "*", resource: "*", effect: "deny"}
+  - {action: skill, resource: "*", effect: "deny"}
+  - {action: skill, resource: "capability-inventory", effect: "allow"}
+  - {action: skill, resource: "odin-*", effect: "allow"}
+  - {action: subagent, resource: "*", effect: "deny"}
+  - {action: subagent, resource: "yggdrasil/bragi", effect: "allow"}
+  - {action: subagent, resource: "yggdrasil/brokk", effect: "allow"}
+  - {action: subagent, resource: "yggdrasil/heimdall", effect: "allow"}
+  - {action: subagent, resource: "yggdrasil/kvasir", effect: "allow"}
+  - {action: subagent, resource: "yggdrasil/mimir", effect: "allow"}
+  - {action: external_directory, resource: "*", effect: "ask"}
 ---
 
 # Odin ({{MODE_TITLE}}) — Orchestrator

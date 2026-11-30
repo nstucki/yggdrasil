@@ -1,6 +1,6 @@
 ---
 description: "arg: topic, optional (else current task)"
-agent: odin-interactive
+agent: yggdrasil/odin-interactive
 subagent: false
 ---
 

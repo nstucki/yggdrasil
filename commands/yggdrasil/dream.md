@@ -1,6 +1,6 @@
 ---
 description: "arg: focus, optional (else all memories)"
-agent: odin-interactive
+agent: yggdrasil/odin-interactive
 subagent: false
 ---
 
