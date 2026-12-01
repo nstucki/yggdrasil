@@ -102,11 +102,10 @@ The Yggdrasil Workspace (`.yggdrasil-workspace/`, rooted at the session working 
 
 ## Workfile Tooling
 
-Creating and extending a Workfile is always done with the `edit` tool.
+Build Workfiles incrementally, and never let one tool call carry the whole document.
 
-- **Use `edit`**: It creates a file that does not yet exist, so no prior read is needed, and it extends one that does.
-- **Never use `write`**: The `write` tool hangs in this environment. The call is killed as an orphaned tool, the whole document is lost, no file is created, and no error is surfaced — the work simply vanishes.
-- **Build long documents incrementally**: Create the file with a first `edit` call carrying the title and opening sections, then append the sections that follow with further `edit` calls. A large document written this way lands on disk as it grows, instead of riding on one all-or-nothing call.
+- **Build long documents incrementally**: create the file with a first call carrying the title and opening sections, then append the sections that follow with further calls. A large document written this way lands on disk as it grows, instead of riding on one all-or-nothing call.
+- **If a writing tool fails or hangs, switch tools**: writing-tool behavior varies by environment and version — either tool has been observed to misbehave somewhere. Do not retry the same failing call; fall back to the other tool (`edit` ↔ `write`), keep the incremental pattern, and report the failure to the requesting agent so the environment issue can be surfaced.
 
 ## Yggdrasil Memory
 
@@ -127,5 +126,7 @@ Yggdrasil Memory (`.yggdrasil-memory/`, rooted at the session working directory)
    - `Verdict: PASS` — the output fulfills the request; no blocking findings.
    - `Verdict: PASS-WITH-NOTES` — the output fulfills the request; only non-blocking suggestions follow.
    - `Verdict: BLOCKED` — at least one finding prevents fulfillment; every blocking finding is explicitly labeled **Blocking**.
+
+   In a multi-Workfile review, the opening line is the conjunction of the per-Workfile sub-verdicts — the review is `BLOCKED` if any Workfile is blocked, `PASS-WITH-NOTES` if any passes only with notes — and each Workfile's own verdict line follows it.
 6. Write your complete output to the designated Workfile path if one is specified.
 7. Report the Workfile path plus a short executive summary (opening with the verdict line) to the requesting agent.

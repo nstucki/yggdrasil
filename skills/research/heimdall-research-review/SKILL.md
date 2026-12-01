@@ -34,6 +34,7 @@ Validate that research Workfiles ground every finding in specific, verifiable pr
    - **PASS** — proofs are complete, specific, spot-checked, and the unverified ratio is ≤25%.
     - **PASS-WITH-NOTES** — proofs are mostly complete and specific, but minor gaps exist (e.g., one vague citation, unverified ratio at 20–25%). Request clarification or improvement before the Workfile is consumed.
    - **BLOCKED** — critical proof gaps exist (e.g., >25% unverified, multiple vague citations, broken file paths). Reject and request resubmission with complete proofs.
+6. **Apply batch semantics when the brief names multiple Workfiles.** When one review dispatch names multiple findings Workfiles, apply the full checklist above per Workfile — completeness, specificity, and spot-check resolution each — and render a verdict per Workfile. The unverified ratio is computed per Workfile, never over the union of the batch's Workfiles: a union ratio lets a Workfile above the 25% threshold pass hidden among clean ones, breaking both the threshold's guarantee and the fix loop's localization to the producing session. A `BLOCKED` verdict on one Workfile never blocks its batch-mates.
 
 ## Quality Criteria
 
@@ -42,6 +43,7 @@ Validate that research Workfiles ground every finding in specific, verifiable pr
 - At least 2 proofs were actually resolved against their sources — never format-checked only.
 - The unverified ratio was computed and stated in the review, not eyeballed.
 - The verdict names the specific gaps that drove it, so resubmission is actionable.
+- In a multi-Workfile review, each Workfile received its own checklist pass, its own computed unverified ratio, and its own verdict.
 
 ## Anti-Patterns
 
@@ -50,3 +52,4 @@ Validate that research Workfiles ground every finding in specific, verifiable pr
 - **Accepting vague citations**: Letting "the codebase" or "the docs" pass as proof.
 - **Ignoring the ratio**: Passing a Workfile where unverified claims dominate because each one is individually explained.
 - **Re-doing the research**: Re-investigating the topic instead of validating the presented proofs — the review validates evidence, not conclusions reachable by independent research.
+- **Union-level batching**: Rendering one verdict or computing one unverified ratio for a multi-Workfile batch as a whole — the unit of review is the Workfile.

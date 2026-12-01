@@ -11,7 +11,7 @@ Define the orchestration doctrine for the TDD workflow — a trigger-gated workf
 
 **Judgment and mechanics have separate owners.** Kvasir authors one plan Workfile in the workspace and touches no project file; Brokk implementation sessions change the tree and never commit; a fresh Brokk commit session records one planned batch strictly by its plan row and the reviews that gate it, and decides nothing. No role writes in another's medium.
 
-**The plan step receives no review — permanently, for this one step.** Its gates are the plan checkpoint, where the user or adoption ratifies it, and the reviews of every session that executes it. The standing per-Subtask review applies to every Brokk and Mimir session, **the commit session included**: it is a Brokk session, and no exception is claimed for it.
+**The plan step receives no review — permanently, for this one step.** Its gates are the plan checkpoint, where the user or adoption ratifies it, and the reviews of every session that executes it. The standing per-Subtask review applies to every Brokk session, **the commit session included**: it is a Brokk session, and no exception is claimed for it. Mimir's context Workfile is reviewed on its consumption edge, per § Subtask Review in your system prompt — before the sessions that consume it.
 
 This skill is dispatch doctrine only. `mimir-tdd-context`, `kvasir-tdd-planning`, `brokk-test-driven-development`, `brokk-tdd-commit`, and `heimdall-tdd-review` are the per-step methodologies, loaded by the dispatched sessions themselves. Briefs name the skill, the inputs, and the output to write — **never the method**.
 
