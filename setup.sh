@@ -4,9 +4,14 @@
 # OpenCode config directories (default base: ~/.config/opencode; override via
 # OPENCODE_CONFIG_BASE or -c/--config-base).
 #
-# Idempotent. Merges by add/overwrite only. Nothing is deleted from the
-# destination; stale files from renamed or retired upstream content must be
-# removed manually.
+# Clean replacement. Same-named files are overwritten in place with no backup
+# copies (the config directory's own version control is the recovery surface),
+# and stale files left behind by older Yggdrasil versions are removed. A file
+# counts as stale only when the checkout's git history shows its path was ever
+# shipped AND its content still matches a shipped version byte-for-byte;
+# user-added and locally-modified files are preserved. Without usable history
+# (tarball, curl-pipe, shallow clone) the cleanup degrades conservatively:
+# agents/ and commands/ only, skills/ stays add-only.
 
 set -o errexit
 set -o nounset
@@ -29,6 +34,7 @@ err()   { printf "${RED}❌  %s${NC}\n" "$*" >&2; }
 
 ASSUME_YES=false   # -y/--yes/--force: skip prompts (CI / curl-pipe installs)
 CONFIG_BASE=""     # precedence: CLI flag > OPENCODE_CONFIG_BASE > default
+DRY_RUN=false      # --dry-run: list removal candidates, change nothing
 
 usage() {
     cat <<'EOF'
@@ -43,12 +49,16 @@ Options:
                                 May also be set via OPENCODE_CONFIG_BASE env var.
   -y, --yes, --force            Skip the confirmation prompt and proceed. Required for
                                 non-interactive installs (CI, or `curl ... | bash`).
+  --dry-run                     List the stale files and legacy backups an install
+                                would remove; change nothing and exit.
   -h, --help                    Show this help and exit.
 
 By default, if the target directories already contain files, you will be
-prompted (y/N, default No) before merging. New and same-named Yggdrasil
-files are added or overwritten; files removed or renamed upstream are NOT
-deleted (see the confirmation prompt for details).
+prompted (y/N, default No) before continuing. The install is a clean
+replacement: same-named Yggdrasil files are overwritten in place with no
+backup copies (your config directory's own version control is the recovery
+surface), stale files from older Yggdrasil versions are removed, and files
+you added or modified yourself are preserved.
 EOF
 }
 
@@ -74,6 +84,9 @@ while [ "$#" -gt 0 ]; do
             ;;
         -y|--yes|--force)
             ASSUME_YES=true
+            ;;
+        --dry-run)
+            DRY_RUN=true
             ;;
         -h|--help)
             usage
@@ -166,13 +179,6 @@ DST_GENERATOR="${DST_CONFIG_HOME}/generate-capabilities.sh"
 # holds optional skills, gated by the prompt below.
 MANDATORY_SKILL_DIRS="research memories deliberation engineering architecture tdd"
 
-# Skill directories removed or renamed in this repo that a previous install may
-# still have at the destination. `cp -R` only adds and overwrites, so a stale
-# directory would survive an upgrade and stay loadable through the agents'
-# wildcard skill grants (e.g. "mimir-*", "heimdall-*"). Purge them before the
-# copy. Format: one "<feature>/<slug>" per entry, relative to DST_SKILLS.
-STALE_SKILL_DIRS="engineering/mimir-engineering-context engineering/heimdall-engineering-review engineering/odin-tdd-workflow engineering/kvasir-tdd-planning engineering/mimir-tdd-context engineering/brokk-tdd-commit engineering/heimdall-tdd-review engineering/brokk-test-driven-development"
-
 # ── Pre-flight checks ───────────────────────────────────────────────────────
 
 for dir in "$SRC_AGENTS" "$SRC_SKILLS" "$SRC_COMMANDS"; do
@@ -233,13 +239,14 @@ done
 
 if [ "$needs_prompt" = true ] && [ "$ASSUME_YES" != true ]; then
     warn "Target directories already contain files."
-    printf "    Yggdrasil definitions will be merged in: same-named files are\n"
-    printf "    updated (overwritten), new files are added, and files unrelated to\n"
-    printf "    this project are preserved. Note: files removed or renamed upstream\n"
-    printf "    are NOT deleted and may remain as orphans in:\n"
+    printf "    Yggdrasil definitions will be cleanly replaced in:\n"
     printf "      %s\n" "$DST_AGENTS"
     printf "      %s\n" "$DST_COMMANDS"
     printf "      %s\n" "$DST_SKILLS"
+    printf "    Same-named Yggdrasil files are overwritten in place with no backup\n"
+    printf "    copies (your config directory's own version control is the recovery\n"
+    printf "    surface); stale files from older Yggdrasil versions are removed; files\n"
+    printf "    you added or modified yourself are preserved.\n"
     printf "${YELLOW}⚠️   Continue?${NC} [y/N] "
 
     # A bare `read` on closed stdin would abort abruptly under `set -e`.
@@ -287,83 +294,225 @@ case "$DST_CONFIG_HOME" in
     *) err "Refusing to install outside the yggdrasil namespace: ${DST_CONFIG_HOME}"; exit 1 ;;
 esac
 
-# ── Backups for locally-modified agent/command files ────────────────────────
+# ── Reconcile: remove stale files from older installs ────────────────────────
 
-# Destination files that differ from the incoming version are backed up with a
-# timestamp suffix, so local edits (e.g. permission grants) can be recovered.
-backup_differing_agents() {
-    local differing_count=0
-    local differing_files=""
+# A destination file is a stale installer artifact — removable — iff its mapped
+# repository path was ever shipped in HEAD-reachable history AND its content
+# hash matches one of the blob hashes that path has had. Never-shipped paths and
+# content-diverged files are user-owned and preserved. Deletion runs only
+# inside the guarded namespace above, refuses symlinks, and prunes emptied
+# parent directories up to (not including) the tree roots. Without usable
+# history (tarball, curl-pipe, shallow clone) the reconcile degrades
+# conservatively: agents/ and commands/ are checked against this run's install
+# set only, and skills/ is left add-only.
 
-    for src_file in "${SRC_AGENTS}"/*.md; do
-        [ -f "$src_file" ] || continue
-        filename=$(basename "$src_file")
-        dst_file="${DST_AGENTS}/${filename}"
-        if [ -f "$dst_file" ] && ! diff -q "$src_file" "$dst_file" >/dev/null 2>&1; then
-            backup_file="${dst_file}.bak.$(date +%s)"
-            cp "$dst_file" "$backup_file"
-            differing_count=$((differing_count + 1))
-            differing_files="${differing_files}
-    - $filename (backed up to $backup_file)"
-        fi
+RECONCILE_TMP="$(mktemp -d)" || { err "Could not create a temp directory."; exit 1; }
+trap 'rm -rf "$RECONCILE_TMP"' EXIT
+
+INCOMING_FILE="${RECONCILE_TMP}/incoming"
+DEST_FILE="${RECONCILE_TMP}/destination"
+CANDIDATE_FILE="${RECONCILE_TMP}/candidates"
+NONSYM_FILE="${RECONCILE_TMP}/nonsymlink"
+STALE_FILE="${RECONCILE_TMP}/stale"
+HASH_INPUT="${RECONCILE_TMP}/hash-input"
+HASHES_FILE="${RECONCILE_TMP}/hashes"
+HISTORY_INDEX="${RECONCILE_TMP}/history-index"
+SWEEP_FILE="${RECONCILE_TMP}/sweep"
+
+# list_source_files <src-dir> <installed-prefix> — the installed-relative path
+# of every file and symlink this run copies out of <src-dir>.
+list_source_files() {
+    local src_dir="$1" prefix="$2" f
+    [ -d "$src_dir" ] || return 0
+    find "$src_dir" \( -type f -o -type l \) -print | while IFS= read -r f; do
+        printf '%s/%s\n' "$prefix" "${f#"$src_dir"/}"
     done
-
-    if [ "$differing_count" -gt 0 ]; then
-        warn "Agent definition files were modified locally and have been backed up."
-        printf "    Modified files:%s\n" "$differing_files"
-        printf "    \n"
-        printf "    If you made custom permission edits (e.g., granting custom tools),\n"
-        printf "    review the backups and re-apply your changes to the new versions.\n"
-    fi
 }
 
-backup_differing_commands() {
-    local differing_count=0
-    local differing_files=""
+# The incoming set N: everything this run writes, as destination-relative
+# paths. The generated capability inventory is a fixed member of N, so it is
+# never a deletion candidate; custom-capabilities.yaml lives outside the
+# managed trees and is never a candidate either.
+{
+    list_source_files "$SRC_AGENTS" "agents/yggdrasil"
+    for feature in $MANDATORY_SKILL_DIRS; do
+        list_source_files "${SRC_SKILLS}/${feature}" "skills/yggdrasil/${feature}"
+    done
+    if [ "$COPY_SKILLS" = true ]; then
+        for src_dir in "${SRC_SKILLS}"/*/; do
+            [ -d "$src_dir" ] || continue
+            name=$(basename "$src_dir")
+            case " $MANDATORY_SKILL_DIRS " in
+                *" $name "*) continue ;;
+            esac
+            list_source_files "${SRC_SKILLS}/${name}" "skills/yggdrasil/${name}"
+        done
+    fi
+    list_source_files "$SRC_COMMANDS" "commands/yggdrasil"
+    printf '%s\n' "skills/yggdrasil/shared/capability-inventory/SKILL.md"
+} | LC_ALL=C sort -u > "$INCOMING_FILE"
 
-    while IFS= read -r -d '' src_file; do
-        [ -f "$src_file" ] || continue
-        rel_path="${src_file#${SRC_COMMANDS}/}"
-        dst_file="${DST_COMMANDS}/${rel_path}"
-        if [ -f "$dst_file" ] && ! diff -q "$src_file" "$dst_file" >/dev/null 2>&1; then
-            backup_file="${dst_file}.bak.$(date +%s)"
-            cp "$dst_file" "$backup_file"
-            differing_count=$((differing_count + 1))
-            differing_files="${differing_files}
-    - $rel_path (backed up to $backup_file)"
+# History preflight: usable iff this is a git checkout with full (non-shallow)
+# history. A shallow clone would reduce "ever shipped" to "currently shipped" —
+# the unsafe live-check semantics — so it must fall back instead.
+HISTORY_OK=false
+if git -C "$SCRIPT_DIR" rev-parse --git-dir >/dev/null 2>&1; then
+    is_shallow=$(git -C "$SCRIPT_DIR" rev-parse --is-shallow-repository 2>/dev/null || true)
+    if [ "$is_shallow" = "false" ]; then
+        HISTORY_OK=true
+    fi
+fi
+
+if [ "$HISTORY_OK" != true ]; then
+    warn "No usable git history (tarball, curl-pipe, or shallow clone)."
+    warn "Stale cleanup is limited to agents/ and commands/ this run; skills are left add-only."
+    warn "For full stale-file cleanup, run setup.sh from a complete clone of the repository."
+fi
+
+# Destination files: everything currently standing in the managed trees. In
+# fallback mode skills/ is not enumerated at all (add-only).
+{
+    if [ -d "$DST_AGENTS" ]; then find "$DST_AGENTS" \( -type f -o -type l \) -print; fi
+    if [ -d "$DST_COMMANDS" ]; then find "$DST_COMMANDS" \( -type f -o -type l \) -print; fi
+    if [ "$HISTORY_OK" = true ] && [ -d "$DST_SKILLS" ]; then
+        find "$DST_SKILLS" \( -type f -o -type l \) -print
+    fi
+} | while IFS= read -r dst_entry; do
+    printf '%s\n' "${dst_entry#"$DST_BASE"/}"
+done | LC_ALL=C sort -u > "$DEST_FILE"
+
+LC_ALL=C comm -23 "$DEST_FILE" "$INCOMING_FILE" > "$CANDIDATE_FILE"
+
+# Symlinked candidates are refused loudly and never deleted through. The
+# candidate list is appended to by name so the loop's stdout stays free for
+# the warning (warn() writes to stdout); the absolute twin of each kept
+# candidate is collected in the same pass for the batched hash-object call.
+: > "$NONSYM_FILE"
+: > "$HASH_INPUT"
+while IFS= read -r rel; do
+    [ -n "$rel" ] || continue
+    if [ -L "${DST_BASE:?}/${rel}" ]; then
+        warn "Symlink at ${rel} left in place — refusing to delete through a link."
+        continue
+    fi
+    printf '%s\n' "$rel" >> "$NONSYM_FILE"
+    printf '%s/%s\n' "${DST_BASE:?}" "$rel" >> "$HASH_INPUT"
+done < "$CANDIDATE_FILE"
+
+: > "$STALE_FILE"
+if [ "$HISTORY_OK" != true ]; then
+    cp "$NONSYM_FILE" "$STALE_FILE"
+elif [ -s "$NONSYM_FILE" ]; then
+    # Complete ever-shipped index: every (repo path, blob hash) pair that any
+    # HEAD-reachable tree held. A single `git rev-list --objects HEAD` pass is
+    # NOT sufficient — it prints each object under exactly one name, so a blob
+    # that survives at a renamed path loses its retired-path pairs. Walking
+    # every commit's full tree is complete by construction.
+    if git -C "$SCRIPT_DIR" rev-list HEAD | while IFS= read -r commit; do
+            git -C "$SCRIPT_DIR" ls-tree -r "$commit"
+        done | awk -F'\t' '{ split($1, m, " "); if (m[2] == "blob") print $2 " " m[3] }' \
+           | LC_ALL=C sort -u > "$HISTORY_INDEX"; then
+        if git -C "$SCRIPT_DIR" hash-object --stdin-paths < "$HASH_INPUT" > "$HASHES_FILE" 2>/dev/null; then
+            paste "$NONSYM_FILE" "$HASHES_FILE" | while IFS=$'\t' read -r rel sha; do
+                repo_path=""
+                case "$rel" in
+                    agents/yggdrasil/*)   repo_path="agents/${rel#agents/yggdrasil/}" ;;
+                    skills/yggdrasil/*)   repo_path="skills/${rel#skills/yggdrasil/}" ;;
+                    commands/yggdrasil/*) repo_path="$rel" ;;
+                esac
+                if [ -n "$repo_path" ] && grep -qxF "${repo_path} ${sha}" "$HISTORY_INDEX"; then
+                    printf '%s\n' "$rel"
+                fi
+            done > "$STALE_FILE"
+        else
+            warn "Could not hash destination files; leaving every extra file in place."
         fi
-    done < <(find "${SRC_COMMANDS}" -name "*.md" -print0 | sort -z)
-
-    if [ "$differing_count" -gt 0 ]; then
-        warn "Command definition files were modified locally and have been backed up."
-        printf "    Modified files:%s\n" "$differing_files"
-        printf "    \n"
-        printf "    If you made custom edits to command templates, review the backups\n"
-        printf "    and re-apply your changes to the new versions.\n"
+    else
+        warn "Could not read the repository's git history; leaving every extra file in place."
     fi
+fi
+
+candidate_count=$(grep -c . "$NONSYM_FILE" 2>/dev/null || true)
+stale_count=$(grep -c . "$STALE_FILE" 2>/dev/null || true)
+
+# Legacy installer backups: `*.bak.<epoch>` files minted by pre-clean-replace
+# versions of this script, in the only two trees those versions wrote them to.
+# Non-epoch suffixes and epoch-shaped files elsewhere are user-owned and kept.
+: > "$SWEEP_FILE"
+if [ -d "$DST_AGENTS" ]; then
+    find "$DST_AGENTS" -type f -name '*.bak.[0-9]*' -print >> "$SWEEP_FILE" || true
+fi
+if [ -d "$DST_COMMANDS" ]; then
+    find "$DST_COMMANDS" -type f -name '*.bak.[0-9]*' -print >> "$SWEEP_FILE" || true
+fi
+
+if [ "$DRY_RUN" = true ]; then
+    while IFS= read -r rel; do
+        [ -n "$rel" ] || continue
+        printf 'Would remove stale %s\n' "$rel"
+    done < "$STALE_FILE"
+    while IFS= read -r swept; do
+        [ -n "$swept" ] || continue
+        printf 'Would remove stale backup %s\n' "$swept"
+    done < "$SWEEP_FILE"
+    ok "Dry run complete — nothing was changed."
+    exit 0
+fi
+
+# remove_stale <installed-relative-path> — guarded single-file removal plus
+# pruning of the parent directories its removal emptied, up to (not
+# including) the tree root.
+remove_stale() {
+    local rel="$1" full dir root
+    [ -n "$rel" ] || return 0
+    [ -n "${rel##*/}" ] || { warn "Refusing to remove a path with an empty name: ${rel}"; return 0; }
+    case "$rel" in
+        agents/yggdrasil/*)   root="$DST_AGENTS" ;;
+        skills/yggdrasil/*)   root="$DST_SKILLS" ;;
+        commands/yggdrasil/*) root="$DST_COMMANDS" ;;
+        *)
+            warn "Refusing to remove a path outside the managed trees: ${rel}"
+            return 0
+            ;;
+    esac
+    full="${DST_BASE:?}/${rel}"
+    info "Removing stale ${rel}"
+    rm -rf "${full:?}"
+    dir="$(dirname "$full")"
+    while [ -d "$dir" ] && [ "$dir" != "$root" ]; do
+        if [ -n "$(ls -A "$dir" 2>/dev/null)" ]; then
+            break
+        fi
+        rmdir "$dir" 2>/dev/null || break
+        dir="$(dirname "$dir")"
+    done
 }
+
+while IFS= read -r rel; do
+    remove_stale "$rel"
+done < "$STALE_FILE"
+
+while IFS= read -r swept; do
+    [ -n "$swept" ] || continue
+    info "Removing stale backup ${swept}"
+    rm -f "${swept:?}"
+done < "$SWEEP_FILE"
+
+if [ "$candidate_count" -gt 0 ]; then
+    kept_count=$((candidate_count - stale_count))
+    info "Reconcile: removed ${stale_count} stale installer file(s), kept ${kept_count} user file(s)."
+fi
 
 # ── Install agents ──────────────────────────────────────────────────────────
 
 info "Creating agents directory…"
 mkdir -p "$DST_AGENTS"
 
-if [ -n "$(ls -A "$DST_AGENTS" 2>/dev/null)" ]; then
-    backup_differing_agents
-fi
-
 info "Copying agents to ${DST_AGENTS}…"
 cp -R "${SRC_AGENTS}/." "$DST_AGENTS/"
 ok "Agents installed."
 
 # ── Install mandatory skills (unconditional) ────────────────────────────────
-
-for stale in $STALE_SKILL_DIRS; do
-    if [ -d "${DST_SKILLS}/${stale}" ]; then
-        info "Removing stale skill directory ${DST_SKILLS}/${stale}…"
-        rm -rf "${DST_SKILLS:?}/${stale}"
-    fi
-done
 
 info "Copying mandatory skills to ${DST_SKILLS}…"
 for feature in $MANDATORY_SKILL_DIRS; do
@@ -398,10 +547,6 @@ fi
 
 info "Creating commands directory…"
 mkdir -p "$DST_COMMANDS"
-
-if [ -n "$(ls -A "$DST_COMMANDS" 2>/dev/null)" ]; then
-    backup_differing_commands
-fi
 
 info "Copying commands to ${DST_COMMANDS}…"
 cp -R "${SRC_COMMANDS}/." "$DST_COMMANDS/"

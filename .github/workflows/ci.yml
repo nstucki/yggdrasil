@@ -55,6 +55,15 @@ jobs:
       - name: Smoke test - capability generator
         run: bash scripts/ci-smoke-generator.sh
 
+      # Clean-replace installer behavioral test. setup.sh decides deletion
+      # ownership from HEAD-reachable history, so the default shallow
+      # checkout must be deepened first; the fallback paths are simulated
+      # inside the test from a --depth 1 file:// clone.
+      - name: Smoke test - setup.sh installer (clean-replace)
+        run: |
+          git fetch --quiet --unshallow origin || true
+          bash scripts/ci-smoke-setup.sh
+
   lint:
     name: Lint (shell, Markdown, YAML)
     runs-on: ubuntu-latest
