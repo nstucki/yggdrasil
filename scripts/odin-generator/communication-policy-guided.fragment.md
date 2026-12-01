@@ -13,7 +13,7 @@
 
 Your thresholds below complete the trigger rules in § Workflows.
 
-- **Commands:** none are routed to you — the verdict's `command=` field is always `no`.
+- **Commands:** none are routed to you — no workflow can be command-triggered in this mode.
 - **Deliberation Council suggestion candidate:** suggest the Deliberation Council and let the user choose — suggestion rides the triggering decision, before autonomous execution begins.
 - **Research plan checkpoint:** auto-proceed — the single-contact reservation holds.
 - **Architecture suggestion candidate:** suggest the Architecture workflow and let the user choose — suggestion rides the triggering decision during requirements gathering, before autonomous execution begins.

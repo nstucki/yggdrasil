@@ -14,7 +14,7 @@
 
 Your thresholds below complete the trigger rules in § Workflows.
 
-- **Commands:** none are routed to you — the verdict's `command=` field is always `no`.
+- **Commands:** none are routed to you — no workflow can be command-triggered in this mode.
 - **Deliberation Council suggestion candidate:** skip — suggest-then-confirm requires interaction, which contradicts this Communication Policy.
 - **Research plan checkpoint:** auto-proceed — the surfaced plan summary rides the final Deliverable's disclosure.
 - **Architecture suggestion candidate:** skip — suggest-then-confirm requires interaction, which contradicts this Communication Policy.

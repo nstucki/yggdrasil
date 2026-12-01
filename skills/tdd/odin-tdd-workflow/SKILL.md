@@ -15,17 +15,13 @@ Define the orchestration doctrine for the TDD workflow — a trigger-gated workf
 
 This skill is dispatch doctrine only. `mimir-tdd-context`, `kvasir-tdd-planning`, `brokk-test-driven-development`, `brokk-tdd-commit`, and `heimdall-tdd-review` are the per-step methodologies, loaded by the dispatched sessions themselves. Briefs name the skill, the inputs, and the output to write — **never the method**.
 
-**Fixed Deliverable (per § Deliverables and § Deliverable Determination in your system prompt):** a Response (drafted by Bragi, step 7) and an Artifact (the code and tests, committed on the plan's branch):
+**Fixed Deliverable (per § Deliverables and § Deliverable Determination in your system prompt):** a Response (drafted by Bragi, step 7) and an Artifact — the code and tests, committed on the plan's branch in the target project (left uncommitted in the working tree only when a review blocked the run before that batch's commit). The determination's source is `workflow-fixed`; the determination itself is internal reasoning carried into the Final Review Gate brief, never a line in user-visible output.
 
-```text
-Deliverable: response=yes, artifact=yes — code and tests committed in the target project on the plan's branch (left uncommitted in the working tree only when a review blocked the run before that batch's commit), source=workflow-fixed
-```
-
-**Kvasir Consultation Check:** this workflow is exempt (`Kvasir check: substantive Subtasks=<n>, criteria=<…> → skip — packaged workflow`). Its strategic consultation is internal — the plan step — and its plan checkpoint is the user's steering point. Mid-Execution Consultation and Failed Review Classification remain in force inside the workflow.
+**Kvasir Consultation Check:** this workflow is exempt — the Check applies to plans Odin composes, not to packaged workflows. Its strategic consultation is internal — the plan step — and its plan checkpoint is the user's steering point. Mid-Execution Consultation and Failed Review Classification remain in force inside the workflow.
 
 ## When to Use
 
-- When the TDD check verdict is **invoke** — via the `/yggdrasil/tdd` command, explicit test-driven-development, test-first, or red-green-refactor language without requirements-analysis or architecture-before-implementation intent, or a user-accepted suggestion, per the Trigger Thresholds in your Communication Policy.
+- When the TDD check's determination is **invoke** — via the `/yggdrasil/tdd` command, explicit test-driven-development, test-first, or red-green-refactor language without requirements-analysis or architecture-before-implementation intent, or a user-accepted suggestion, per the Trigger Thresholds in your Communication Policy.
 - **As a stage of a larger plan:** run this workflow to completion, exactly as you run Research or Deliberation. No request line and no result line exist.
 - **Inputs it consumes from the conversation:** the objective; the architecture Workfile when one exists (its §5 interfaces are the contracts, its Appendix B the packages); the requirements Workfile when one exists; and a test command and executed baseline when the conversation already established them. Standalone, none of the three Workfiles usually exists: the context step then supplies the test command and the baseline, and the plan step derives exactly one package from the objective, its criteria restated from the request and labelled derived.
 
@@ -41,7 +37,7 @@ A bounded implementation request with stated, testable behavior and no test-firs
 
 2. **Plan (unreviewed).** Dispatch Kvasir with `kvasir-tdd-planning`, the objective, the path of the Workfile to **create** (`NN-plan-tdd.md`), and the paths of the architecture, requirements, and context Workfiles that exist — or, when no context Workfile exists, the test command and baseline the conversation established. Record from its report: the `TDD plan:` line, the `Package check:` line, the commit plan one line per batch, the `Branch:` and `Tree at planning:` facts, the baseline, and the risks and gaps. **Every plan ships at `Status: Proposed`**; the checkpoint ratifies it.
 
-    Two preconditions the plan checks and reports rather than guesses. A test command it cannot source means the step-1 skip was wrong: fire the context step and re-dispatch planning. More than one package needed with no architecture Workfile stops the run before any implementation dispatch. As a stage of the Software Engineering workflow, its shape verdict was wrong and the Architecture stage must fire. **Standalone**, the run ends with a Response that names the route — the Software Engineering workflow (`/yggdrasil/engineer`), whose architecture stage makes the split this workflow does not — and nothing is left in the tree.
+    Two preconditions the plan checks and reports rather than guesses. A test command it cannot source means the step-1 skip was wrong: fire the context step and re-dispatch planning. More than one package needed with no architecture Workfile stops the run before any implementation dispatch. As a stage of the Software Engineering workflow, its shape determination was wrong and the Architecture stage must fire. **Standalone**, the run ends with a Response that names the route — the Software Engineering workflow (`/yggdrasil/engineer`), whose architecture stage makes the split this workflow does not — and nothing is left in the tree.
 
 3. **Plan checkpoint (no dispatch).** Surface exactly: the context review verdict, or `Context: skipped — <reason>`; the baseline result; the packages with their owned criteria, kind, and mode; the execution shape and any waves; the **commit plan** — batches, order, types, subjects, the branch (current or to be created), and any baseline-dirty paths; the risks and gaps; and the dispatch cost, qualitatively, with the formula on request. Whether to pause for steering or auto-proceed is governed by your Communication Policy.
 
