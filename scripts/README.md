@@ -2,7 +2,7 @@
 
 This directory contains the agent generators, validation tools, and supporting scripts for Yggdrasil.
 
-The generated agent definitions use the **native opencode v2 format** — `permissions` rule arrays instead of v1 `permission` maps, and path-derived agent IDs (`yggdrasil/<slug>`, from the nested install layout `agents/yggdrasil/`) — and therefore require **opencode v2 or later**. The v1→v2 migration record is [ADR-0025](../docs/architecture/09-architecture-decisions/0025-agents-commands-and-permissions-migrate-to-native-opencode-v2-format.md).
+The generated agent definitions use the **native opencode v2 format** — `permissions` rule arrays instead of v1 `permission` maps, and path-derived agent IDs (`yggdrasil/<slug>`, from the nested install layout `agents/yggdrasil/`) — and therefore require **opencode v2 or later**.
 
 ## Generators
 
