@@ -42,6 +42,8 @@ permissions:
   - {action: edit, resource: "*", effect: "allow"}
   - {action: edit, resource: ".yggdrasil-workspace/**", effect: "deny"}
   - {action: edit, resource: "**/.yggdrasil-workspace/**", effect: "deny"}
+  - {action: edit, resource: ".git/**", effect: "deny"}
+  - {action: edit, resource: "**/.git/**", effect: "deny"}
   - {action: glob, resource: "*", effect: "allow"}
   - {action: grep, resource: "*", effect: "allow"}
   - {action: read, resource: "*", effect: "allow"}
