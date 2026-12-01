@@ -6,8 +6,18 @@
 # command definitions and reports a per-check summary plus a final PASS/FAIL verdict.
 #
 #   1. Frontmatter parse check — every agents/*.md and skills/**/SKILL.md has a
-#      well-formed YAML frontmatter block (--- ... ---) containing the two
-#      required top-level keys `name` and `description`.
+#      well-formed YAML frontmatter block (--- ... ---). Agents are opencode
+#      v2-native: they must contain `description`, an explicit `mode` (the v1
+#      default was `all`, the v2 default is `primary` — explicitness guards
+#      both), and a non-empty `permissions` rule array, and they must NOT
+#      contain any deprecated v1 key (`name`, `temperature`, `permission`,
+#      `tools`, `disable`, `maxSteps`, `top_p`) — v2 reads a file that mixes
+#      formats as v2-native and silently drops the v1 fields. Odin agents'
+#      `subagent`-action rules must reference namespaced agent IDs (resource
+#      `yggdrasil/…`, or the wildcard `*` for the deny-all rule). Skills keep
+#      the v1-compatible requirement of both `name` and `description` (in v2
+#      the skill `name` is a display label and the ID equals the directory
+#      slug).
 #   2. Required skill sections — every SKILL.md contains the 5 required section
 #      headers in the correct order.
 #   3. Slug / name-field match — each skill's `name:` frontmatter value equals
@@ -34,8 +44,12 @@
 #      agents/odin-autonomous.md to guard invariant orchestration rules against
 #      accidental drops during template edits.
 #   8. Command file validation — every commands/*.md has required frontmatter
-#      (`description`), valid `agent` field (if present, must be an Odin variant),
-#      valid `subtask` field (if present, must be `false`), and non-empty template body.
+#      (`description`), an `agent` field pinned to exactly
+#      `yggdrasil/odin-interactive` (the v2 path-derived ID of the installed
+#      agents/yggdrasil/odin-interactive.md — commands always target the
+#      interactive orchestrator), `subagent: false` (force the current
+#      session), no deprecated `subtask` key (clean cutover), and a non-empty
+#      template body.
 #   9. Mandatory-skill isolation from optional skills — no .md file under a
 #      mandatory feature directory (research/, memories/, deliberation/,
 #      engineering/, architecture/, tdd/) may reference the slug of a skill that
@@ -199,7 +213,9 @@ check_frontmatter() {
 
   local file
 
-  # Agents: require a well-formed block containing at least `name` and `description`.
+  # Agents (opencode v2-native): require `description`, an explicit `mode`,
+  # and a non-empty `permissions` rule array; forbid every deprecated v1 key
+  # (regression tripwire — v2 silently drops v1 fields from mixed files).
   for file in "$AGENTS_DIR"/*.md; do
     [ -e "$file" ] || continue
     if ! extract_frontmatter "$file" >/dev/null 2>&1; then
@@ -207,13 +223,54 @@ check_frontmatter() {
       FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
       continue
     fi
-    if ! frontmatter_has_key "$file" "name"; then
-      fail_msg "$(rel "$file"): frontmatter missing required key 'name'"
-      FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
-    fi
     if ! frontmatter_has_key "$file" "description"; then
       fail_msg "$(rel "$file"): frontmatter missing required key 'description'"
       FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
+    fi
+    local v1key
+    for v1key in name temperature permission tools disable maxSteps top_p; do
+      if frontmatter_has_key "$file" "$v1key"; then
+        fail_msg "$(rel "$file"): frontmatter contains deprecated v1 key '$v1key' (v2 reads mixed files as v2-native and silently drops v1 fields)"
+        FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
+      fi
+    done
+    if ! frontmatter_has_key "$file" "permissions"; then
+      fail_msg "$(rel "$file"): frontmatter missing required key 'permissions' (v2 rule array)"
+      FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
+    elif ! extract_frontmatter "$file" 2>/dev/null | grep -Eq '^[[:space:]]*-.*action[[:space:]]*:'; then
+      fail_msg "$(rel "$file"): 'permissions' is not a non-empty rule array (no 'action:' rule found)"
+      FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
+    fi
+    if ! frontmatter_has_key "$file" "mode"; then
+      fail_msg "$(rel "$file"): frontmatter missing explicit 'mode' (v1 defaulted to 'all'; v2 defaults to 'primary')"
+      FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
+    fi
+  done
+
+  # Odin-only identity tripwire: every `subagent`-action rule in the Odin
+  # agent files must target a namespaced v2 agent ID. The installed layout is
+  # agents/yggdrasil/<slug>.md, so IDs are `yggdrasil/<slug>`; a flat resource
+  # (e.g. `bragi`) matches nothing and the dispatch silently dangles. The
+  # wildcard `*` is allowed only where it belongs — the deny-all rule.
+  local rulelines ruleline
+  for file in "$AGENTS_DIR"/odin-*.md; do
+    [ -e "$file" ] || continue
+    rulelines=$(extract_frontmatter "$file" 2>/dev/null | grep -E 'action[[:space:]]*:[[:space:]]*subagent' || true)
+    if [ -n "$rulelines" ]; then
+      while IFS= read -r ruleline; do
+        case "$ruleline" in
+          *'resource: "*'*)
+            # Wildcard (the deny-all rule) — allowed.
+            ;;
+          *'resource: "yggdrasil/'*)
+            # Namespaced specialist ID — allowed.
+            ;;
+          *)
+            fail_msg "$(rel "$file"): subagent rule does not reference a namespaced agent ID: $ruleline"
+            FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
+            ;;
+        esac
+      done <<< "$rulelines"
     fi
   done
 
@@ -645,10 +702,13 @@ check_parity_markers() {
 #
 # Verifies that command files in commands/*.md have:
 # (a) Required frontmatter present (`description` at minimum).
-# (b) If an `agent` field is present, its value must exactly match one of the
-#     three Odin variants' display names (Odin (Autonomous), Odin (Guided),
-#     Odin (Interactive)) — this tripwire prevents specialist-targeted commands.
-# (c) `subtask` if present must be `false` (not `true`).
+# (b) An `agent` field pinned to exactly `yggdrasil/odin-interactive` — the
+#     v2 path-derived ID of the installed agents/yggdrasil/odin-interactive.md
+#     (commands always target the interactive orchestrator; this tripwire
+#     also prevents specialist-targeted commands and stale v1 display names).
+# (c) `subagent: false` required (force the current session); the deprecated
+#     `subtask` key is forbidden (clean cutover — v2 accepts it as an alias,
+#     but a mixed file hides the real field in force).
 # (d) Template body is non-empty (references $ARGUMENTS or contains instructions).
 # ---------------------------------------------------------------------------
 FAIL_COMMANDS=0
@@ -663,7 +723,7 @@ check_commands() {
     return
   fi
 
-  local file agent subtask
+  local file agent subagent
   while IFS= read -r -d '' file; do
     # Check frontmatter parses and has required fields.
     if ! extract_frontmatter "$file" >/dev/null 2>&1; then
@@ -676,36 +736,35 @@ check_commands() {
       FAIL_COMMANDS=$((FAIL_COMMANDS + 1))
     fi
 
-    # Check agent field if present: must be an Odin variant.
+    # Check agent field: required, pinned to the interactive orchestrator's
+    # namespaced v2 agent ID (install layout: agents/yggdrasil/odin-interactive.md).
     if frontmatter_has_key "$file" "agent"; then
       agent=$(frontmatter_value "$file" "agent")
-      case "$agent" in
-        "Odin (Autonomous)"|"Odin (Guided)"|"Odin (Interactive)")
-          # Valid Odin variant.
-          ;;
-        *)
-          fail_msg "$(rel "$file"): agent field '$agent' is not an Odin variant (must be 'Odin (Autonomous)', 'Odin (Guided)', or 'Odin (Interactive)')"
-          FAIL_COMMANDS=$((FAIL_COMMANDS + 1))
-          ;;
-      esac
+      if [ "$agent" != "yggdrasil/odin-interactive" ]; then
+        fail_msg "$(rel "$file"): agent field '$agent' must be exactly 'yggdrasil/odin-interactive' (the v2 path-derived agent ID)"
+        FAIL_COMMANDS=$((FAIL_COMMANDS + 1))
+      fi
+    else
+      fail_msg "$(rel "$file"): frontmatter missing required key 'agent' (must be 'yggdrasil/odin-interactive')"
+      FAIL_COMMANDS=$((FAIL_COMMANDS + 1))
     fi
 
-    # Check subtask field if present: must be false (not true).
+    # Check subagent field: required, must be exactly `false` (current session).
+    if frontmatter_has_key "$file" "subagent"; then
+      subagent=$(frontmatter_value "$file" "subagent")
+      if [ "$subagent" != "false" ]; then
+        fail_msg "$(rel "$file"): subagent field must be 'false' (got '$subagent')"
+        FAIL_COMMANDS=$((FAIL_COMMANDS + 1))
+      fi
+    else
+      fail_msg "$(rel "$file"): frontmatter missing required key 'subagent' (must be 'false')"
+      FAIL_COMMANDS=$((FAIL_COMMANDS + 1))
+    fi
+
+    # Forbid the deprecated v1 `subtask` key (clean cutover).
     if frontmatter_has_key "$file" "subtask"; then
-      subtask=$(frontmatter_value "$file" "subtask")
-      case "$subtask" in
-        false)
-          # Valid.
-          ;;
-        true)
-          fail_msg "$(rel "$file"): subtask must be 'false' or omitted (not 'true')"
-          FAIL_COMMANDS=$((FAIL_COMMANDS + 1))
-          ;;
-        *)
-          fail_msg "$(rel "$file"): subtask field has invalid value '$subtask' (must be 'true' or 'false')"
-          FAIL_COMMANDS=$((FAIL_COMMANDS + 1))
-          ;;
-      esac
+      fail_msg "$(rel "$file"): frontmatter contains deprecated v1 key 'subtask' (use 'subagent')"
+      FAIL_COMMANDS=$((FAIL_COMMANDS + 1))
     fi
 
     # Check template body is non-empty (everything after frontmatter).

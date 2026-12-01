@@ -2,6 +2,8 @@
 
 This directory contains the agent generators, validation tools, and supporting scripts for Yggdrasil.
 
+The generated agent definitions use the **native opencode v2 format** — `permissions` rule arrays instead of v1 `permission` maps, and path-derived agent IDs (`yggdrasil/<slug>`, from the nested install layout `agents/yggdrasil/`) — and therefore require **opencode v2 or later**. The v1→v2 migration record is [ADR-0025](../docs/architecture/09-architecture-decisions/0025-agents-commands-and-permissions-migrate-to-native-opencode-v2-format.md).
+
 ## Generators
 
 ### Odin Agent Generator
@@ -37,9 +39,11 @@ Generates the three Odin agent files (autonomous, guided, interactive) from shar
 Generates the five subagent files (bragi, brokk, heimdall, kvasir, mimir) from per-agent templates and shared fragments.
 
 **Templates:**
-- `subagent-generator/{agent}.template.md` — Agent-specific definition (one per agent)
-- `subagent-generator/memory.fragment.md` — Shared Yggdrasil Memory section (used by all agents)
-- `subagent-generator/workspace.fragment.md` — Shared Yggdrasil Workspace section (used by all agents except Brokk)
+- `subagent-generator/{agent}.template.md` — Agent-specific definition (frontmatter, Role, Responsibilities, Boundaries, Role Discipline — one per agent)
+- `subagent-generator/workspace.fragment.md` — Shared Yggdrasil Workspace section (used by all five agents, including Brokk)
+- `subagent-generator/tooling.fragment.md` — Shared Workfile tooling section (used by the four Workfile authors: bragi, heimdall, kvasir, mimir — Brokk reads Workfiles but does not write them)
+- `subagent-generator/memory.fragment.md` — Shared Yggdrasil Memory section (used by all five agents)
+- `subagent-generator/{agent}.workflow.template.md` — Per-agent Workflow section, appended as each document's tail (one per agent)
 
 **Usage:**
 ```bash
@@ -62,16 +66,18 @@ Generates the five subagent files (bragi, brokk, heimdall, kvasir, mimir) from p
 
 **Script:** `validate.sh`
 
-Read-only structural validator that performs eight checks:
+Read-only structural validator that performs ten checks:
 
-1. **Frontmatter parse** — Agent and skill files have well-formed YAML frontmatter with required keys
+1. **Frontmatter parse** — Agent and skill files have well-formed YAML frontmatter; agents are opencode v2-native (`description` required, explicit `mode`, a non-empty `permissions` rule array, no deprecated v1 keys such as `name`, `temperature`, or `permission`); Odin `subagent` rules must reference namespaced `yggdrasil/…` IDs; skills keep `name` + `description`
 2. **Required skill sections** — Skills contain the 5 required sections in correct order
 3. **Slug/name match** — Skill `name:` field matches its directory slug
 4. **Agent freshness** — All 8 agent files match regenerated output (byte-identical)
 5. **Subagent isolation** — Subagent prompts and skills don't reference other agents by name
 6. **Capability mirror** — Skill descriptions don't leak agent names; repo scaffold is empty
 7. **Parity markers** — Odin agent files contain invariant orchestration markers
-8. **Command files** — Command definitions have valid frontmatter and templates
+8. **Command files** — Command definitions have valid frontmatter (`agent` pinned to exactly `yggdrasil/odin-interactive`, `subagent: false`, no deprecated `subtask` key) and a non-empty template body
+9. **Mandatory-skill isolation** — No skill under a mandatory feature directory references the slug of a skill that ships only with an optional agent bundle
+10. **No license texts under skills/** — license files live in the repo-root `LICENSES/` directory, which `setup.sh` never copies
 
 **Usage:**
 ```bash
@@ -131,9 +137,11 @@ Both exit with code 0 on success, non-zero on failure.
 ### To modify a subagent:
 
 1. Identify which template/fragment to edit:
-      - Agent-specific content → `subagent-generator/{agent}.template.md`
-      - Shared Yggdrasil Memory section → `subagent-generator/memory.fragment.md` (affects all agents)
-       - Shared Yggdrasil Workspace section → `subagent-generator/workspace.fragment.md` (affects all agents except Brokk)
+      - Agent-specific content → `subagent-generator/{agent}.template.md` (frontmatter, Role, Responsibilities, Boundaries, Role Discipline)
+      - Agent-specific Workflow section → `subagent-generator/{agent}.workflow.template.md` (the document's tail)
+      - Shared Yggdrasil Workspace section → `subagent-generator/workspace.fragment.md` (affects all five agents)
+      - Shared Workfile tooling section → `subagent-generator/tooling.fragment.md` (affects the four Workfile authors: bragi, heimdall, kvasir, mimir)
+      - Shared Yggdrasil Memory section → `subagent-generator/memory.fragment.md` (affects all five agents)
 
 2. Edit the template/fragment
 
@@ -155,7 +163,7 @@ Both exit with code 0 on success, non-zero on failure.
 Both generators are pure concatenation scripts:
 
 - **Odin:** `preamble.template.md` (with sed substitution) + newline + `shared-body.template.md` + newline + `communication-policy-{mode}.fragment.md`
-- **Subagents:** `{agent}.template.md` + newline + (newline + `workspace.fragment.md` if agent ≠ brokk) + newline + `memory.fragment.md`
+- **Subagents:** `{agent}.template.md` + newline + `workspace.fragment.md` (all five agents, including brokk) + (newline + `tooling.fragment.md` for the Workfile authors — bragi, heimdall, kvasir, mimir) + newline + `memory.fragment.md` + newline + `{agent}.workflow.template.md` (each agent's own workflow tail; see `generate-subagents.sh:101-122`)
 
 No complex logic — just `cat` and `sed`. This makes the generators transparent and the parity checks deterministic.
 

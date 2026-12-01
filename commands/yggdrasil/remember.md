@@ -1,7 +1,7 @@
 ---
 description: "arg: topic, optional (else current task)"
-agent: Odin (Interactive)
-subtask: false
+agent: yggdrasil/odin-interactive
+subagent: false
 ---
 
 # Remember

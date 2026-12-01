@@ -1,7 +1,7 @@
 ---
 description: "arg: topic, required"
-agent: Odin (Interactive)
-subtask: false
+agent: yggdrasil/odin-interactive
+subagent: false
 ---
 
 # Research

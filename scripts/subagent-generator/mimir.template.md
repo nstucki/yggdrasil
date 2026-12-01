@@ -1,74 +1,61 @@
 ---
-name: mimir
 description: Researches, analyzes, and gathers context to support decisions.
 mode: subagent
-temperature: 0.3
-permission:
-  "*": deny
-  bash:
-    "*": deny
-    # filesystem inspection
-    "cat*": allow
-    "du*": allow
-    "file*": allow
-    "ls*": allow
-    "pwd": allow
-    "tree*": allow
-    "which*": allow
-    # text inspection
-    "grep*": allow
-    "head*": allow
-    "rg*": allow
-    "tail*": allow
-    "wc*": allow
-    # git inspection
-    "git blame*": allow
-    "git branch": allow
-    "git branch --show-current": allow
-    "git diff*": allow
-    "git log*": allow
-    "git ls-files*": allow
-    "git rev-parse*": allow
-    "git show*": allow
-    "git status*": allow
-    # test runners
-    "cargo test*": allow
-    "go test*": allow
-    "npm test*": allow
-    "pytest*": allow
-    "uv run pytest *": allow
-    "uv run python -m pytest *": allow
-    "uv run -m pytest *": allow
-    # verification scripts
-    "npm run*": allow
-    # release-class scripts
-    "npm run publish*": deny
-    "npm run deploy*": deny
-    "npm run release*": deny
-    # shell-escape guards
-    "*&&*": deny
-    "*||*": deny
-    "*;*": deny
-    "*|*": deny
-    "*$(*": deny
-    "*`*": deny
-    "*>*": deny
-    "*>>*": deny
-    "*<*": deny
-  edit:
-    "*": deny
-    ".yggdrasil-workspace/**/*.md": allow
-    "**/.yggdrasil-workspace/**/*.md": allow
-  glob: allow
-  grep: allow
-  lsp: allow
-  read: allow
-  skill:
-    "*": deny
-    "mimir-*": allow
-  todo: allow
-  webfetch: allow
-  websearch: allow
+permissions:
+  - {action: "*", resource: "*", effect: "deny"}
+  - {action: shell, resource: "*", effect: "deny"}
+  - {action: shell, resource: "cat*", effect: "allow"}
+  - {action: shell, resource: "du*", effect: "allow"}
+  - {action: shell, resource: "file*", effect: "allow"}
+  - {action: shell, resource: "ls*", effect: "allow"}
+  - {action: shell, resource: "pwd", effect: "allow"}
+  - {action: shell, resource: "tree*", effect: "allow"}
+  - {action: shell, resource: "which*", effect: "allow"}
+  - {action: shell, resource: "grep*", effect: "allow"}
+  - {action: shell, resource: "head*", effect: "allow"}
+  - {action: shell, resource: "rg*", effect: "allow"}
+  - {action: shell, resource: "tail*", effect: "allow"}
+  - {action: shell, resource: "wc*", effect: "allow"}
+  - {action: shell, resource: "git blame*", effect: "allow"}
+  - {action: shell, resource: "git branch", effect: "allow"}
+  - {action: shell, resource: "git branch --show-current", effect: "allow"}
+  - {action: shell, resource: "git diff*", effect: "allow"}
+  - {action: shell, resource: "git log*", effect: "allow"}
+  - {action: shell, resource: "git ls-files*", effect: "allow"}
+  - {action: shell, resource: "git rev-parse*", effect: "allow"}
+  - {action: shell, resource: "git show*", effect: "allow"}
+  - {action: shell, resource: "git status*", effect: "allow"}
+  - {action: shell, resource: "cargo test*", effect: "allow"}
+  - {action: shell, resource: "go test*", effect: "allow"}
+  - {action: shell, resource: "npm test*", effect: "allow"}
+  - {action: shell, resource: "pytest*", effect: "allow"}
+  - {action: shell, resource: "uv run pytest *", effect: "allow"}
+  - {action: shell, resource: "uv run python -m pytest *", effect: "allow"}
+  - {action: shell, resource: "uv run -m pytest *", effect: "allow"}
+  - {action: shell, resource: "npm run*", effect: "allow"}
+  - {action: shell, resource: "npm run publish*", effect: "deny"}
+  - {action: shell, resource: "npm run deploy*", effect: "deny"}
+  - {action: shell, resource: "npm run release*", effect: "deny"}
+  - {action: shell, resource: "*&&*", effect: "deny"}
+  - {action: shell, resource: "*||*", effect: "deny"}
+  - {action: shell, resource: "*;*", effect: "deny"}
+  - {action: shell, resource: "*|*", effect: "deny"}
+  - {action: shell, resource: "*$(*", effect: "deny"}
+  - {action: shell, resource: "*`*", effect: "deny"}
+  - {action: shell, resource: "*>*", effect: "deny"}
+  - {action: shell, resource: "*>>*", effect: "deny"}
+  - {action: shell, resource: "*<*", effect: "deny"}
+  - {action: edit, resource: "*", effect: "deny"}
+  - {action: edit, resource: ".yggdrasil-workspace/**/*.md", effect: "allow"}
+  - {action: edit, resource: "**/.yggdrasil-workspace/**/*.md", effect: "allow"}
+  - {action: glob, resource: "*", effect: "allow"}
+  - {action: grep, resource: "*", effect: "allow"}
+  - {action: read, resource: "*", effect: "allow"}
+  - {action: skill, resource: "*", effect: "deny"}
+  - {action: skill, resource: "mimir-*", effect: "allow"}
+  - {action: webfetch, resource: "*", effect: "allow"}
+  - {action: websearch, resource: "*", effect: "allow"}
+  - {action: external_directory, resource: "*", effect: "ask"}
 ---
 
 # Mimir — Researcher

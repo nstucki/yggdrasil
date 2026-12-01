@@ -1,7 +1,7 @@
 ---
 description: "arg: question, required"
-agent: Odin (Interactive)
-subtask: false
+agent: yggdrasil/odin-interactive
+subagent: false
 ---
 
 # Deliberate

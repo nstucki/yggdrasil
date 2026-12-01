@@ -1,67 +1,53 @@
 ---
-name: brokk
 description: Creates and modifies files of any type in the target project.
 mode: subagent
-temperature: 0.2
-permission:
-  "*": deny
-  bash:
-    "*": allow
-    "git*": deny
-    # git inspection
-    "git blame*": allow
-    "git branch": allow
-    "git branch --show-current": allow
-    "git diff*": allow
-    "git log*": allow
-    "git ls-files*": allow
-    "git rev-parse*": allow
-    "git show*": allow
-    "git status*": allow
-    # git branch creation (create + switch, NOT switch to existing)
-    "git checkout -b*": allow
-    "git switch -c*": allow
-    # git staging
-    "git add*": allow
-    "git rm*": allow
-    "git mv*": allow
-    # git commit (inline message only)
-    "git commit -m*": allow
-    # git stash (shelving, NOT destruction)
-    "git stash": allow
-    "git stash list": allow
-    "git stash pop*": allow
-    "git stash apply*": allow
-    # block history modification
-    "git commit --amend*": deny
-    "git commit -m* --amend*": deny
-    "git commit -m*--amend*": deny
-    # block stash destruction
-    "git stash drop*": deny
-    "git stash clear*": deny
-    # block chained git commands that could bypass denies
-    "git*&&*": deny
-    "git*||*": deny
-    "git*;*": deny
-    "git*|*": deny
-    # block shell metacharacters in git commands
-    "git*$()*": deny
-    "git*`*": deny
-    "git*>*": deny
-    "git*>>*": deny
-    "git*<*": deny
-  edit:
-    "*": allow
-    ".yggdrasil-workspace/**": deny
-    "**/.yggdrasil-workspace/**": deny
-  glob: allow
-  grep: allow
-  lsp: allow
-  read: allow
-  skill:
-    "*": deny
-    "brokk-*": allow
-  todo: allow
+permissions:
+  - {action: "*", resource: "*", effect: "deny"}
+  - {action: shell, resource: "*", effect: "allow"}
+  - {action: shell, resource: "git*", effect: "deny"}
+  - {action: shell, resource: "git blame*", effect: "allow"}
+  - {action: shell, resource: "git branch", effect: "allow"}
+  - {action: shell, resource: "git branch --show-current", effect: "allow"}
+  - {action: shell, resource: "git diff*", effect: "allow"}
+  - {action: shell, resource: "git log*", effect: "allow"}
+  - {action: shell, resource: "git ls-files*", effect: "allow"}
+  - {action: shell, resource: "git rev-parse*", effect: "allow"}
+  - {action: shell, resource: "git show*", effect: "allow"}
+  - {action: shell, resource: "git status*", effect: "allow"}
+  - {action: shell, resource: "git checkout -b*", effect: "allow"}
+  - {action: shell, resource: "git switch -c*", effect: "allow"}
+  - {action: shell, resource: "git add*", effect: "allow"}
+  - {action: shell, resource: "git rm*", effect: "allow"}
+  - {action: shell, resource: "git mv*", effect: "allow"}
+  - {action: shell, resource: "git commit -m*", effect: "allow"}
+  - {action: shell, resource: "git commit --dry-run*", effect: "allow"}
+  - {action: shell, resource: "git stash", effect: "allow"}
+  - {action: shell, resource: "git stash list", effect: "allow"}
+  - {action: shell, resource: "git stash pop*", effect: "allow"}
+  - {action: shell, resource: "git stash apply*", effect: "allow"}
+  - {action: shell, resource: "git commit --amend*", effect: "deny"}
+  - {action: shell, resource: "git commit -m* --amend*", effect: "deny"}
+  - {action: shell, resource: "git commit -m*--amend*", effect: "deny"}
+  - {action: shell, resource: "git stash drop*", effect: "deny"}
+  - {action: shell, resource: "git stash clear*", effect: "deny"}
+  - {action: shell, resource: "git*&&*", effect: "deny"}
+  - {action: shell, resource: "git*||*", effect: "deny"}
+  - {action: shell, resource: "git*;*", effect: "deny"}
+  - {action: shell, resource: "git*|*", effect: "deny"}
+  - {action: shell, resource: "git*$(*", effect: "deny"}
+  - {action: shell, resource: "git*`*", effect: "deny"}
+  - {action: shell, resource: "git*>*", effect: "deny"}
+  - {action: shell, resource: "git*>>*", effect: "deny"}
+  - {action: shell, resource: "git*<*", effect: "deny"}
+  - {action: edit, resource: "*", effect: "allow"}
+  - {action: edit, resource: ".yggdrasil-workspace/**", effect: "deny"}
+  - {action: edit, resource: "**/.yggdrasil-workspace/**", effect: "deny"}
+  - {action: glob, resource: "*", effect: "allow"}
+  - {action: grep, resource: "*", effect: "allow"}
+  - {action: read, resource: "*", effect: "allow"}
+  - {action: skill, resource: "*", effect: "deny"}
+  - {action: skill, resource: "brokk-*", effect: "allow"}
+  - {action: external_directory, resource: "*", effect: "ask"}
 ---
 
 # Brokk — Implementer

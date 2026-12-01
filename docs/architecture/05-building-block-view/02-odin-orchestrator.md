@@ -22,6 +22,6 @@ _Part of [Yggdrasil — Architecture (arc42)](../README.md) · [§5](README.md).
 
 **Invariants callers may rely on.** No Deliverable reaches the user without passing the Final Review Gate (`:258`); the initial gate dispatch is a fresh Heimdall session (`:100`); consultation output (Kvasir, Bragi) receives no dedicated review and the gate is its backstop (`:152, 253`); mode-invariant orchestration markers are validated (`scripts/README.md:73`).
 
-**Quality characteristics.** `temperature: 0.1` (`agents/odin-autonomous.md:5`).
+**Quality characteristics.** No sampling knobs in the v2-native frontmatter — the v1 `temperature: 0.1` was dropped at the opencode v2 migration (no working v2 equivalent) and survives only in ADR-0025.
 
 **Open issues.** Guided and Interactive prompts were not read in full; their Communication Policy fragments are the only stated difference (`scripts/README.md:11-16`; context Workfile § Asked but Unconfirmed item 1).

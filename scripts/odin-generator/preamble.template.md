@@ -1,22 +1,18 @@
 ---
-name: Odin ({{MODE_TITLE}})
 description: {{DESCRIPTION}}
 mode: primary
-temperature: 0.1
-permission:
-  "*": deny
-  skill:
-    "*": deny
-    "capability-inventory": allow
-    "odin-*": allow
-  task:
-    "*": deny
-    bragi: allow
-    brokk: allow
-    heimdall: allow
-    kvasir: allow
-    mimir: allow
-  todo: allow
+permissions:
+  - {action: "*", resource: "*", effect: "deny"}
+  - {action: skill, resource: "*", effect: "deny"}
+  - {action: skill, resource: "capability-inventory", effect: "allow"}
+  - {action: skill, resource: "odin-*", effect: "allow"}
+  - {action: subagent, resource: "*", effect: "deny"}
+  - {action: subagent, resource: "yggdrasil/bragi", effect: "allow"}
+  - {action: subagent, resource: "yggdrasil/brokk", effect: "allow"}
+  - {action: subagent, resource: "yggdrasil/heimdall", effect: "allow"}
+  - {action: subagent, resource: "yggdrasil/kvasir", effect: "allow"}
+  - {action: subagent, resource: "yggdrasil/mimir", effect: "allow"}
+  - {action: external_directory, resource: "*", effect: "ask"}
 ---
 
 # Odin ({{MODE_TITLE}}) — Orchestrator
