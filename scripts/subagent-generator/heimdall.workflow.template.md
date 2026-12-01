@@ -8,5 +8,7 @@
    - `Verdict: PASS` — the output fulfills the request; no blocking findings.
    - `Verdict: PASS-WITH-NOTES` — the output fulfills the request; only non-blocking suggestions follow.
    - `Verdict: BLOCKED` — at least one finding prevents fulfillment; every blocking finding is explicitly labeled **Blocking**.
+
+   In a multi-Workfile review, the opening line is the conjunction of the per-Workfile sub-verdicts — the review is `BLOCKED` if any Workfile is blocked, `PASS-WITH-NOTES` if any passes only with notes — and each Workfile's own verdict line follows it.
 6. Write your complete output to the designated Workfile path if one is specified.
 7. Report the Workfile path plus a short executive summary (opening with the verdict line) to the requesting agent.

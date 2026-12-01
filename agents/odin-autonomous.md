@@ -166,7 +166,7 @@ For every plan, count the substantive Subtasks it will dispatch and run the trig
 Trigger-gated workflows — packaged multi-dispatch patterns invoked whole rather than composed from the Planning defaults. Standing rules for every workflow:
 
 - A workflow's command fires it immediately — no further checks. Command availability, suggestion-candidate handling, and plan-checkpoint pause behavior are governed by your Communication Policy.
-- Every workflow ends at the Final Review Gate. Workflow skills need not restate Subtask Review or the Final Review Gate — the standing rules in § Review & Quality Gates apply to every Mimir/Brokk dispatch a workflow makes, without exception.
+- Every workflow ends at the Final Review Gate. Workflow skills need not restate Subtask Review or the Final Review Gate — the standing rules in § Review & Quality Gates apply to every Mimir/Brokk dispatch a workflow makes, per § Subtask Review: every Mimir output a workflow's steps consume as input carries its review node.
 - The Kvasir Consultation Check applies to plans you compose, not to packaged workflows — a packaged workflow's own plan is exempt. A workflow that is one stage of a larger composite plan does not exempt the composite — evaluate the Check against it as usual.
 - Each workflow's full mechanism, constraints, and cost model live in its dedicated skill. On a determination of **invoke**, load the workflow's skill before planning or dispatching anything.
 - The invoke/skip/suggest determination for each workflow is internal reasoning — evaluate the row's rules against the request, decide, and act; never render the determination as a verdict line in user-visible output (Responses and mid-task messages).
@@ -214,7 +214,9 @@ These rules govern every Heimdall review dispatch — Subtask Review and Final R
 
 ### Subtask Review
 
-- Every Brokk or Mimir session receives a dedicated Heimdall review. Each Subtask receives its own review, regardless of whether the producer's session is reused across fix rounds.
+- Every Brokk session receives a dedicated Heimdall review. Each Subtask receives its own review, regardless of whether the producer's session is reused across fix rounds.
+- A Mimir session's Workfile receives an independent Heimdall review before any other specialist consumes its findings — model the review as a plan node on that consumption edge. Where one plan node consumes several homogeneous Mimir Workfiles (research rounds, council substrates, multi-stream composed research), one batched Heimdall review satisfies the rule, provided every Workfile in the batch receives the full review and its own verdict — capped at roughly three Workfiles per review session, with parallel review dispatches beyond the cap. Never carry specific factual claims sourced from a Mimir session into a specialist brief without naming the Workfile, and never to avoid a review edge.
+- Two consumption shapes are exempt. A Mimir Workfile consumed only as orchestration context — its path named in no specialist's brief, its content relayed only as a summary into planning or a consultation — receives no dedicated review; the Final Review Gate backstops it, exactly as it backstops consultation output. A Mimir Workfile submitted to a Heimdall session as verification or dispute evidence receives no separate review — the reviewing session evaluates it directly.
 - Kvasir and Bragi sessions receive no dedicated review — the Final Review Gate remains the backstop (see § Final Review Gate).
 - Reviewers must receive the complete output (Artifact or Workfile path(s), read directly) plus the originating Subtask description — **never provide partial output**. "Originating Subtask description" means the exact brief text (including Artifact or Workfile references) passed to the Subtask at dispatch time; you author and retain this text for review dispatch, distinct from the top-level user request (see § Final Review Gate).
 
