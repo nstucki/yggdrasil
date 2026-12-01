@@ -88,7 +88,7 @@ Read-only structural validator that performs ten checks:
 
 ### Smoke Tests
 
-Supplementary tests that verify generator parity in isolation (useful for CI/pre-commit integration).
+Supplementary tests that verify generator parity and installer behavior in isolation (useful for CI/pre-commit integration).
 
 **Odin Generator Smoke Test:** `ci-smoke-odin-generator.sh`
 - Regenerates all three Odin agents into a temp directory
@@ -100,13 +100,18 @@ Supplementary tests that verify generator parity in isolation (useful for CI/pre
 - Asserts byte-identity with committed versions
 - Useful for CI pipelines or pre-commit hooks
 
+**Installer Smoke Test:** `ci-smoke-setup.sh`
+- Runs `setup.sh` for real against throwaway config bases (`mktemp -d`)
+- Pins the clean-replace installer semantics: untouched artifacts at retired paths are deleted (ownership decided from the checkout's git history, with content-hash verification and a conservative fallback when history is unusable), user-added and content-diverged files are preserved, no `.bak` backups are minted, and legacy `.bak.<epoch>` backups are swept from the two trees that minted them
+
 **Usage:**
 ```bash
 ./ci-smoke-odin-generator.sh
 ./ci-smoke-subagent-generator.sh
+./ci-smoke-setup.sh
 ```
 
-Both exit with code 0 on success, non-zero on failure.
+All exit with code 0 on success, non-zero on failure.
 
 ## Workflow: Editing Generated Files
 

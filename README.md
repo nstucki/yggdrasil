@@ -103,7 +103,7 @@ Patterns can be combined, repeated, or reordered as the task demands — for exa
 ./setup.sh
 ```
 
-You'll be prompted for two choices: whether to copy the curated optional skills (default: yes), and whether to merge into existing target directories (default: skip; the script merges safely — same-named Yggdrasil files overwritten, new files added, unrelated files preserved, nothing deleted). Pass `-y` to skip both prompts for CI or `curl ... | bash` installs.
+You'll be prompted for two choices: whether to copy the curated optional skills (default: yes), and whether to proceed when the target directories already contain files (default: skip). The install is a clean replacement: same-named Yggdrasil files are overwritten in place with no backup copies (your config directory's own version control is the recovery surface), stale files left behind by older Yggdrasil versions are removed automatically, and files you added or modified yourself are preserved. Pass `-y` to skip both prompts for CI or `curl ... | bash` installs, or `--dry-run` to list what an install would remove without changing anything.
 
 **What gets installed:**
 
@@ -270,7 +270,7 @@ The full Yggdrasil Memory convention — promotion pipeline, dream consolidation
 
 > ⚠️ **After installation, do not edit files in this repository.** All customization (new skills, tool grants, capability registry) happens in the installed location (`~/.config/opencode/skills/yggdrasil/`, `~/.config/opencode/agents/yggdrasil/`, etc.). The repo is only used for framework upgrades. Changes made to the repo after install will be lost on the next upgrade.
 
-The repo is only needed for the initial install and framework upgrades. Once installed, all extension happens in the installed location, via two paths that end in the same regeneration step: **add a new skill** to a specialist (a Markdown file), or **grant a new tool** to a specialist (a permission + registry entry). Both feed the same generator and surface in the same capability inventory.
+The repo is only needed for the initial install and framework upgrades — keep a full (non-shallow) clone of it: upgrades decide which stale files to remove by reading the checkout's git history, and without that history the cleanup degrades to `agents/` and `commands/` only (the installer prints a notice when this happens). Locally modified installed files are overwritten on every upgrade with no backup copies, so keep your config directory under its own version control. Once installed, all extension happens in the installed location, via two paths that end in the same regeneration step: **add a new skill** to a specialist (a Markdown file), or **grant a new tool** to a specialist (a permission + registry entry). Both feed the same generator and surface in the same capability inventory.
 
 ### Add a New Skill to a Specialist
 

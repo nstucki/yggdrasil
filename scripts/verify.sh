@@ -105,7 +105,7 @@ info_msg() { printf '%s\n' "  $*"; }
 # Check registry. Order matches ci.yml: structure job, lint job, links job.
 # Kept as a whitespace-delimited string to avoid array-portability concerns.
 # ---------------------------------------------------------------------------
-ALL_CHECKS='validate smoke-odin smoke-subagent smoke-capability shellcheck markdownlint yamllint links'
+ALL_CHECKS='validate smoke-odin smoke-subagent smoke-capability smoke-setup shellcheck markdownlint yamllint links'
 
 # Human-readable one-liner per check, shown in --help and before each run.
 describe() {
@@ -114,6 +114,7 @@ describe() {
     smoke-odin)       printf '%s' 'Odin agent generator parity smoke test' ;;
     smoke-subagent)   printf '%s' 'subagent generator parity smoke test' ;;
     smoke-capability) printf '%s' 'capability generator smoke test' ;;
+    smoke-setup)      printf '%s' 'setup.sh clean-replace installer behavioral smoke test' ;;
     shellcheck)       printf '%s' 'shellcheck --severity=warning over tracked *.sh' ;;
     markdownlint)     printf '%s' "markdownlint-cli ${MARKDOWNLINT_VERSION} over **/*.md" ;;
     yamllint)         printf '%s' "yamllint ${YAMLLINT_VERSION} over the repository" ;;
@@ -302,7 +303,7 @@ warn_version() {
 preflight() {
   local reported
   case "$1" in
-    validate|smoke-odin|smoke-subagent|smoke-capability)
+    validate|smoke-odin|smoke-subagent|smoke-capability|smoke-setup)
       # Repository-owned bash scripts; no external tooling required.
       return 0
       ;;
@@ -351,6 +352,10 @@ check_smoke_subagent() {
 
 check_smoke_capability() {
   bash "$REPO_ROOT/scripts/ci-smoke-generator.sh"
+}
+
+check_smoke_setup() {
+  bash "$REPO_ROOT/scripts/ci-smoke-setup.sh"
 }
 
 # ci.yml: shellcheck --severity=warning --format=gcc over every *.sh.
@@ -415,6 +420,7 @@ run_check() {
     smoke-odin)       check_smoke_odin ;;
     smoke-subagent)   check_smoke_subagent ;;
     smoke-capability) check_smoke_capability ;;
+    smoke-setup)      check_smoke_setup ;;
     shellcheck)       check_shellcheck ;;
     markdownlint)     check_markdownlint ;;
     yamllint)         check_yamllint ;;
