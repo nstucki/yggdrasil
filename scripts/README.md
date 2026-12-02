@@ -66,7 +66,7 @@ Generates the five subagent files (bragi, brokk, heimdall, kvasir, mimir) from p
 
 **Script:** `validate.sh`
 
-Read-only structural validator that performs ten checks:
+Read-only structural validator that performs twelve checks:
 
 1. **Frontmatter parse** — Agent and skill files have well-formed YAML frontmatter; agents are opencode v2-native (`description` required, explicit `mode`, a non-empty `permissions` rule array, no deprecated v1 keys such as `name`, `temperature`, or `permission`); Odin `subagent` rules must reference namespaced `yggdrasil/…` IDs; skills keep `name` + `description`
 2. **Required skill sections** — Skills contain the 5 required sections in correct order
@@ -74,10 +74,12 @@ Read-only structural validator that performs ten checks:
 4. **Agent freshness** — All 8 agent files match regenerated output (byte-identical)
 5. **Subagent isolation** — Subagent prompts and skills don't reference other agents by name
 6. **Capability mirror** — Skill descriptions don't leak agent names; repo scaffold is empty
-7. **Parity markers** — Odin agent files contain invariant orchestration markers
+7. **Invariant markers (Odin doctrine, verdict block, forbidden grammar)** — Odin agent files contain invariant orchestration markers; the fenced `yggdrasil-verdict` block grammar is pinned in the Heimdall workflow template (its single definition site); and the forbidden internal-verdict grammar literals — read at run time from `scripts/forbidden-grammar.list`, their single source — must stay absent from the generator sources, the generated agents, and every skill file
 8. **Command files** — Command definitions have valid frontmatter (`agent` pinned to exactly `yggdrasil/odin-interactive`, `subagent: false`, no deprecated `subtask` key) and a non-empty template body
 9. **Mandatory-skill isolation** — No skill under a mandatory feature directory references the slug of a skill that ships only with an optional agent bundle
 10. **No license texts under skills/** — license files live in the repo-root `LICENSES/` directory, which `setup.sh` never copies
+11. **Odin permission property** — the Odin preamble keeps its deny-all first rule, and its only non-deny file-action (`read`/`edit`/`glob`/`grep`/`write`) rules are the four filename-scoped `00-ledger.md` ledger grants; any broader rule — allow or `ask` alike — fails, so the ledger access boundary cannot silently widen
+12. **Memory entry-schema divergence guard** — the memory-curation skill's two ```yaml schema blocks are both structurally required and must be identical; a missing or extra block, an unterminated fence, or any difference between the two copies fails
 
 **Usage:**
 ```bash
@@ -85,6 +87,19 @@ Read-only structural validator that performs ten checks:
 ```
 
 **Exit code:** 0 if all checks pass, non-zero if any fail.
+
+### One-shot Regeneration + Validation
+
+**Script:** `regenerate-and-verify.sh`
+
+Regenerates all eight agent files in place (the three Odin agents via `generate-odin-agents.sh`, the five subagents via `generate-subagents.sh`), then runs the full local suite (`verify.sh`) unmodified, reporting a single pass/fail result. This is the repo's only mutating convenience script besides the two generators themselves. The generators are deterministic (`LC_ALL=C`), so on an already-fresh tree the run refreshes nothing and reports success.
+
+**Usage:**
+```bash
+./regenerate-and-verify.sh
+```
+
+**Exit code:** 0 if all outputs were refreshed and every check passed; 1 if a generator or check failed; 2 on unexpected arguments (the entrypoint takes no options).
 
 ### Smoke Tests
 
