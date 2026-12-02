@@ -39,13 +39,17 @@
 #      heimdall, kvasir, bragi — case-insensitive, whole-word match). Also verifies the
 #      repo's config-home/custom-capabilities.yaml and skills/shared/ remain empty (no custom tool
 #      grants or generated files in the repo).
-#   7. Odin agent invariant markers (rule strings present in generated agent;
-#      removed verdict grammars absent everywhere) — a curated list of
-#      distinctive strings (invariant markers) must appear in
-#      agents/odin-autonomous.md to guard invariant orchestration rules
-#      against accidental drops during template edits, and the removed
-#      internal-verdict grammar strings must stay absent from the generator
-#      sources, the generated agents, and every skill file.
+#   7. Invariant markers, verdict-block grammar, forbidden grammar — a
+#      curated list of distinctive strings (invariant markers) must appear
+#      in agents/odin-autonomous.md to guard invariant orchestration rules
+#      against accidental drops during template edits; the fenced
+#      `yggdrasil-verdict` block grammar must appear in the Heimdall
+#      workflow template (its single definition site, ADR-0004); and the
+#      forbidden internal-verdict grammar literals — read at run time from
+#      scripts/forbidden-grammar.list, their single source (ADR-0005) —
+#      must stay absent from the generator sources, the generated agents,
+#      and every skill file. A missing, unreadable, or empty source file
+#      is itself a validation failure.
 #   8. Command file validation — every commands/*.md has required frontmatter
 #      (`description`), an `agent` field pinned to exactly
 #      `yggdrasil/odin-interactive` (the v2 path-derived ID of the installed
@@ -703,7 +707,7 @@ check_capabilities() {
 }
 
 # ---------------------------------------------------------------------------
-# CHECK 7 — Odin agent invariant markers.
+# CHECK 7 — Invariant markers, verdict-block grammar, forbidden grammar.
 #
 # Verifies that a curated list of distinctive, fixed strings (invariant markers)
 # appear in agents/odin-autonomous.md (the other two Odin files are covered
@@ -712,15 +716,24 @@ check_capabilities() {
 # byte-identical to the source template, so a missing marker indicates the
 # template's rule wording changed without a corresponding marker-list update.
 #
-# The check also verifies the inverse: the quotable one-line internal-verdict
-# grammars (Deliverable/Kvasir/workflow-check formats) were removed from the
-# doctrine because they leaked into user-visible output as copyable templates
-# (ADR-0025). Those literals must stay absent from the Odin generator sources,
-# the generated agents, and every skill file; this script is their only
-# legitimate holder.
+# The check also pins the fenced `yggdrasil-verdict` block grammar in the
+# Heimdall workflow template — the block's single definition site (ADR-0004):
+# every Heimdall review report opens with exactly one such block, holding one
+# `Verdict:` line and one `Output:` line per reviewed output. Odin's doctrine
+# names the fence tag and states the handling rules without restating the
+# grammar; the markers above pin that reference in odin-autonomous.md.
+#
+# Finally, the check verifies the inverse: the quotable one-line
+# internal-verdict grammars (Deliverable/Kvasir/workflow-check formats) were
+# removed from the doctrine because they leaked into user-visible output as
+# copyable templates (ADR-0025 — provenance recorded beside the literals).
+# Those literals live only in scripts/forbidden-grammar.list, their single
+# source, and are read here at run time (ADR-0005): a source edit reflects
+# on the next validation run with no second hand-edit, and a missing,
+# unreadable, or empty source file is itself a validation failure.
 # ---------------------------------------------------------------------------
 check_parity_markers() {
-  heading "Check 7: Odin agent invariant markers"
+  heading "Check 7: Invariant markers (Odin doctrine, verdict block, forbidden grammar)"
 
   local odin_file="$AGENTS_DIR/odin-autonomous.md"
   
@@ -760,6 +773,16 @@ check_parity_markers() {
     "never itself re-reviewed"
     "Pin the review baseline"
     "PASS-WITH-NOTES"
+    # Review Mechanics — verdict-block handling (ADR-0004): Odin's doctrine
+    # names the fence tag (the grammar itself lives only in the Heimdall
+    # workflow template — see the verdict-block pins below), re-tasks a
+    # missing or malformed block instead of inferring a verdict from
+    # surrounding prose, and format compliance never overrides BLOCKED
+    # semantics
+    "yggdrasil-verdict"
+    "missing or malformed"
+    "never inferred"
+    "format compliance never overrides"
     # Final Review Gate — delivery hard rule, ground-truth verification,
     # leak-detection criterion
     "No Deliverable reaches the user without passing"
@@ -806,44 +829,97 @@ check_parity_markers() {
     fi
   done
 
-  # Forbidden verdict-grammar markers: the removed internal-verdict format
-  # strings. Each must be absent (case-insensitive fixed-string match) from
-  # the Odin generator sources, the generated agents, and every skill file.
-  # Any hit means a quotable verdict grammar crept back into the doctrine.
-  local forbidden_markers=(
-    "Deliverable: response="
-    "substantive Subtasks="
-    "Deliberation check:"
-    "Research check:"
-    "Architecture check:"
-    "TDD check:"
-    "Engineering check:"
-  )
-
-  local scan_file hint
-  for scan_file in \
-    "$SCRIPT_DIR/odin-generator/shared-body.template.md" \
-    "$SCRIPT_DIR/odin-generator/preamble.template.md" \
-    "$SCRIPT_DIR"/odin-generator/communication-policy-*.fragment.md \
-    "$AGENTS_DIR"/odin-*.md \
-    "$SKILLS_DIR"/*/*/SKILL.md
-  do
-    [ -f "$scan_file" ] || continue
-    case "$scan_file" in
-      "$AGENTS_DIR"/odin-*.md) hint=$(hint_agent body "$(basename "$scan_file")") ;;
-      "$SCRIPT_DIR"/odin-generator/*) hint='(fix: remove the verdict grammar from this template; then run: scripts/generate-odin-agents.sh)' ;;
-      *) hint="$HINT_RERUN" ;;
-    esac
-    for marker in "${forbidden_markers[@]}"; do
-      if grep -iF "$marker" "$scan_file" >/dev/null 2>&1; then
-        fail_msg "$(rel "$scan_file"): forbidden verdict-grammar marker present: '$marker' $hint"
+  # Verdict-block grammar pins (ADR-0004): every Heimdall review report opens
+  # with exactly one fenced `yggdrasil-verdict` block — one `Verdict:` line
+  # (the conjunction for a multi-output review) and one `Output:` line per
+  # reviewed output. The grammar is defined once, here in the Heimdall
+  # workflow template; Odin's doctrine names the fence tag and states the
+  # handling rules without restating the grammar (the markers above pin that
+  # reference). These pins hold the template to the grammar's fixed lines so
+  # the block cannot silently lose its shape.
+  local verdict_template="$SCRIPT_DIR/subagent-generator/heimdall.workflow.template.md"
+  if [ ! -f "$verdict_template" ]; then
+    fail_msg "$(rel "$verdict_template"): Heimdall workflow template not found (fix: broken checkout — restore the file from git; no template edit applies)"
+    FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
+  else
+    local verdict_pins=(
+      '```yggdrasil-verdict'
+      'Verdict: PASS | PASS-WITH-NOTES | BLOCKED'
+      'Output: <output name or path> — PASS | PASS-WITH-NOTES | BLOCKED'
+    )
+    local pin
+    for pin in "${verdict_pins[@]}"; do
+      if ! grep -iF "$pin" "$verdict_template" >/dev/null 2>&1; then
+        fail_msg "$(rel "$verdict_template"): missing verdict-block grammar line: '$pin' (fix: restore the fenced yggdrasil-verdict block grammar in scripts/subagent-generator/heimdall.workflow.template.md — its single definition site; then run: scripts/generate-subagents.sh)"
         FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
       fi
     done
-  done
+  fi
+
+  # Forbidden internal-verdict grammar (ADR-0005): the quotable one-line
+  # internal-verdict grammars were removed from the doctrine because they
+  # leaked into user-visible output as copyable templates (ADR-0025 —
+  # provenance recorded in the source file's comments). The literals live
+  # only in scripts/forbidden-grammar.list, their single source, and are
+  # read here at run time: a source edit reflects on the next validation
+  # run with no second hand-edit, and a missing, unreadable, or empty
+  # source file is itself a validation failure — the leak police can never
+  # silently run without its list.
+  local forbidden_file="$SCRIPT_DIR/forbidden-grammar.list"
+  local forbidden_markers=()
+  local list_failed=0
+  if [ ! -f "$forbidden_file" ]; then
+    fail_msg "$(rel "$forbidden_file"): forbidden-grammar source file not found (fix: broken checkout — restore the file from git; it is the single source this check reads at run time; no template edit applies)"
+    FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
+    list_failed=1
+  elif [ ! -r "$forbidden_file" ]; then
+    fail_msg "$(rel "$forbidden_file"): forbidden-grammar source file is not readable (fix: restore read permission on the named file; then re-run: bash scripts/validate.sh)"
+    FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
+    list_failed=1
+  else
+    local fline
+    while IFS= read -r fline || [ -n "$fline" ]; do
+      case "$fline" in
+        ''|'#'*) continue ;;
+        *) forbidden_markers+=("$fline") ;;
+      esac
+    done < "$forbidden_file"
+    if [ "${#forbidden_markers[@]}" -eq 0 ]; then
+      fail_msg "$(rel "$forbidden_file"): forbidden-grammar source file holds no literals (empty or comments only) (fix: restore the literals from git; then re-run: bash scripts/validate.sh)"
+      FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
+      list_failed=1
+    fi
+  fi
+
+  if [ "$list_failed" -eq 0 ]; then
+    # Each literal must be absent (case-insensitive fixed-string match) from
+    # the Odin generator sources, the generated agents, and every skill file.
+    # Any hit means a quotable verdict grammar crept back into the doctrine.
+    local scan_file hint
+    for scan_file in \
+      "$SCRIPT_DIR/odin-generator/shared-body.template.md" \
+      "$SCRIPT_DIR/odin-generator/preamble.template.md" \
+      "$SCRIPT_DIR"/odin-generator/communication-policy-*.fragment.md \
+      "$AGENTS_DIR"/odin-*.md \
+      "$SKILLS_DIR"/*/*/SKILL.md
+    do
+      [ -f "$scan_file" ] || continue
+      case "$scan_file" in
+        "$AGENTS_DIR"/odin-*.md) hint=$(hint_agent body "$(basename "$scan_file")") ;;
+        "$SCRIPT_DIR"/odin-generator/*) hint='(fix: remove the verdict grammar from this template; then run: scripts/generate-odin-agents.sh)' ;;
+        *) hint="$HINT_RERUN" ;;
+      esac
+      for marker in "${forbidden_markers[@]}"; do
+        if grep -iF "$marker" "$scan_file" >/dev/null 2>&1; then
+          fail_msg "$(rel "$scan_file"): forbidden verdict-grammar marker present: '$marker' $hint"
+          FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
+        fi
+      done
+    done
+  fi
 
   if [ "$FAIL_PARITY_MARKERS" -eq 0 ]; then
-    pass_msg "all ${#markers[@]} invariant markers present in odin-autonomous.md; no forbidden verdict-grammar markers in template, agents, or skills"
+    pass_msg "all ${#markers[@]} invariant markers present in odin-autonomous.md; verdict-block grammar pinned in the Heimdall workflow template; ${#forbidden_markers[@]} forbidden-grammar literals (read from scripts/forbidden-grammar.list) absent from template, agents, and skills"
   else
     info_msg "${C_RED}${FAIL_PARITY_MARKERS} invariant marker failure(s)${C_RESET}"
   fi
