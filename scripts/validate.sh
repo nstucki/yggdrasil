@@ -2,7 +2,7 @@
 #
 # validate.sh — Read-only structural validator for the Yggdrasil project.
 #
-# This script performs eleven structural checks against the agent, skill, and
+# This script performs twelve structural checks against the agent, skill, and
 # command definitions and reports a per-check summary plus a final PASS/FAIL verdict.
 #
 #   1. Frontmatter parse check — every agents/*.md and skills/**/SKILL.md has a
@@ -74,6 +74,17 @@
 #      so the ledger access boundary cannot silently widen. Asserted
 #      structurally against the preamble template (the single source of all
 #      three generated Odin files); no second hand-synced copy of the array.
+#  12. Memory entry-schema divergence guard — the memory entry schema exists
+#      twice inside skills/memories/brokk-memory-curation/SKILL.md: the
+#      operative frontmatter schema (§ Entry Frontmatter Schema) and the copy
+#      embedded in the README canonical template (§ README.md Canonical
+#      Template) that every project's .yggdrasil-memory/README.md is generated
+#      from. Both homes are structurally required, so the sync between them is
+#      validation-guarded: the skill must hold exactly two ```yaml fenced
+#      blocks (these copies, nothing else), and a missing or extra block, an
+#      unterminated fence, or any difference between the two copies fails. A
+#      schema change still edits two copies; the guard turns a forgotten
+#      second edit into a validation failure instead of silent drift.
 #
 # GUARANTEE: This script is strictly READ-ONLY. It never creates, modifies, or
 # deletes any project file, and performs no git write operations. It only reads
@@ -1234,6 +1245,76 @@ check_odin_permissions() {
 }
 
 # ---------------------------------------------------------------------------
+# CHECK 12 — Memory entry-schema divergence guard.
+#
+# The memory entry schema exists twice inside the memory-curation skill: the
+# operative frontmatter schema and the copy embedded in the README canonical
+# template that every project's .yggdrasil-memory/README.md is generated from.
+# Both homes are structurally required — the second is scaffolded into target
+# projects — so the sync between them is validation-guarded rather than
+# hand-maintained. The skill must contain exactly two ```yaml fenced blocks
+# (these two copies and nothing else): a missing block, an extra one, an
+# unterminated fence, or any difference between the two copies fails. A schema
+# change still edits two copies; the guard turns a forgotten second edit into
+# a validation failure instead of silent drift.
+# ---------------------------------------------------------------------------
+FAIL_MEMORY_SCHEMA=0
+
+check_memory_schema() {
+  heading "Check 12: Memory entry-schema divergence guard"
+
+  local skill="$SKILLS_DIR/memories/brokk-memory-curation/SKILL.md"
+
+  if [ ! -f "$skill" ]; then
+    fail_msg "$(rel "$skill"): not found (fix: broken checkout — restore the file from git; no template edit applies)"
+    FAIL_MEMORY_SCHEMA=$((FAIL_MEMORY_SCHEMA + 1))
+    return
+  fi
+
+  # One pass over the skill: count the ```yaml fenced blocks, require every
+  # fence to close, and compare the two blocks byte-for-byte. Exit status:
+  # 0 = exactly two terminated, identical blocks; 1 = wrong block count
+  # (the count is printed for the failure message); 2 = an unterminated
+  # fence; 3 = the two blocks differ. Fence-shape-based, not
+  # line-number-pinned, so prose edits cannot silently shift what is
+  # compared — and a deleted block shrinks the count instead of letting one
+  # copy be compared against itself.
+  local out='' rc=0
+  out=$(awk '
+    /^```yaml[[:space:]]*$/ { n++; open = 1; next }
+    open && /^```/ { open = 0; closed[n] = 1; next }
+    open { block[n] = block[n] $0 "\n" }
+    END {
+      if (n != 2) { print n; exit 1 }
+      if (!closed[1] || !closed[2]) { exit 2 }
+      if (block[1] != block[2]) { exit 3 }
+    }
+  ' "$skill") || rc=$?
+
+  case "$rc" in
+    0)
+      pass_msg "memory entry-schema copies identical (operative schema and canonical-template copy)"
+      ;;
+    1)
+      fail_msg "$(rel "$skill"): expected exactly 2 fenced yaml schema blocks (the operative frontmatter schema + the copy embedded in the README canonical template); found $out $HINT_RERUN"
+      FAIL_MEMORY_SCHEMA=$((FAIL_MEMORY_SCHEMA + 1))
+      ;;
+    2)
+      fail_msg "$(rel "$skill"): an entry-schema yaml block has an unterminated fence (no closing fence line) $HINT_RERUN"
+      FAIL_MEMORY_SCHEMA=$((FAIL_MEMORY_SCHEMA + 1))
+      ;;
+    3)
+      fail_msg "$(rel "$skill"): the two entry-schema copies diverge (operative frontmatter schema vs the copy embedded in the README canonical template) — edit both copies in the same change and keep them identical $HINT_RERUN"
+      FAIL_MEMORY_SCHEMA=$((FAIL_MEMORY_SCHEMA + 1))
+      ;;
+  esac
+
+  if [ "$FAIL_MEMORY_SCHEMA" -ne 0 ]; then
+    info_msg "${C_RED}${FAIL_MEMORY_SCHEMA} schema-guard failure(s)${C_RESET}"
+  fi
+}
+
+# ---------------------------------------------------------------------------
 # Main.
 # ---------------------------------------------------------------------------
 main() {
@@ -1273,9 +1354,11 @@ main() {
   printf '\n'
   check_odin_permissions
   printf '\n'
+  check_memory_schema
+  printf '\n'
 
   # ---- Final summary -------------------------------------------------------
-  local total=$((FAIL_FRONTMATTER + FAIL_SECTIONS + FAIL_SLUG + FAIL_ODIN_FRESHNESS + FAIL_ISOLATION + FAIL_CAPABILITIES + FAIL_PARITY_MARKERS + FAIL_COMMANDS + FAIL_MANDATORY_ISOLATION + FAIL_SKILLS_LICENSE + FAIL_ODIN_PERMISSIONS))
+  local total=$((FAIL_FRONTMATTER + FAIL_SECTIONS + FAIL_SLUG + FAIL_ODIN_FRESHNESS + FAIL_ISOLATION + FAIL_CAPABILITIES + FAIL_PARITY_MARKERS + FAIL_COMMANDS + FAIL_MANDATORY_ISOLATION + FAIL_SKILLS_LICENSE + FAIL_ODIN_PERMISSIONS + FAIL_MEMORY_SCHEMA))
 
   heading "Summary"
   printf '  %-34s %s\n' "Frontmatter parse:"        "$(fmt_count "$FAIL_FRONTMATTER")"
@@ -1289,6 +1372,7 @@ main() {
   printf '  %-34s %s\n' "Mandatory-skill isolation:" "$(fmt_count "$FAIL_MANDATORY_ISOLATION")"
   printf '  %-34s %s\n' "License texts under skills/:" "$(fmt_count "$FAIL_SKILLS_LICENSE")"
   printf '  %-34s %s\n' "Odin permission property:" "$(fmt_count "$FAIL_ODIN_PERMISSIONS")"
+  printf '  %-34s %s\n' "Memory-schema divergence guard:" "$(fmt_count "$FAIL_MEMORY_SCHEMA")"
   printf '  %s\n' "----------------------------------------------------"
   printf '  %-34s %s\n' "Total failures:" "$total"
   printf '\n'
