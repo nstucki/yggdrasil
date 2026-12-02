@@ -139,6 +139,42 @@ rel() {
 }
 
 # ---------------------------------------------------------------------------
+# Fix-hint helpers. Every failure message ends with a hint naming the file to
+# edit and the command to run afterwards, so a contributor who fails any
+# check learns the fix from the failure itself. Two source families:
+#   * generated agent files (agents/*.md) — never edited directly; the
+#     matching generator source is, then the generator is re-run;
+#   * hand-authored sources (skills/, commands/, configs) — edited in place,
+#     then this validator is re-run.
+# ---------------------------------------------------------------------------
+HINT_RERUN='(fix: edit the named file; then re-run: bash scripts/validate.sh)'
+
+# Fix-hint for a failure on a generated agent file.
+#   $1 = 'frontmatter' (the defect sits in the agent's template head) or
+#        'body'       (the defect may sit in any generator source)
+#   $2 = the agent file's basename, e.g. 'odin-interactive.md' or 'mimir.md'
+hint_agent() {
+  local kind="$1" base="$2" src gen
+  case "$base" in
+    odin-*.md)
+      gen='scripts/generate-odin-agents.sh'
+      case "$kind" in
+        frontmatter) src='scripts/odin-generator/preamble.template.md' ;;
+        *)           src='the matching source under scripts/odin-generator/' ;;
+      esac
+      ;;
+    *)
+      gen='scripts/generate-subagents.sh'
+      case "$kind" in
+        frontmatter) src="scripts/subagent-generator/${base%.md}.template.md" ;;
+        *)           src='the matching source under scripts/subagent-generator/' ;;
+      esac
+      ;;
+  esac
+  printf '(fix: edit %s — never agents/%s directly; then run: %s)' "$src" "$base" "$gen"
+}
+
+# ---------------------------------------------------------------------------
 # Global failure counters (one per check) and a running total.
 # ---------------------------------------------------------------------------
 FAIL_FRONTMATTER=0
@@ -222,30 +258,30 @@ check_frontmatter() {
   for file in "$AGENTS_DIR"/*.md; do
     [ -e "$file" ] || continue
     if ! extract_frontmatter "$file" >/dev/null 2>&1; then
-      fail_msg "$(rel "$file"): malformed frontmatter (missing opening/closing '---')"
+      fail_msg "$(rel "$file"): malformed frontmatter (missing opening/closing '---') $(hint_agent frontmatter "$(basename "$file")")"
       FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
       continue
     fi
     if ! frontmatter_has_key "$file" "description"; then
-      fail_msg "$(rel "$file"): frontmatter missing required key 'description'"
+      fail_msg "$(rel "$file"): frontmatter missing required key 'description' $(hint_agent frontmatter "$(basename "$file")")"
       FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
     fi
     local v1key
     for v1key in name temperature permission tools disable maxSteps top_p; do
       if frontmatter_has_key "$file" "$v1key"; then
-        fail_msg "$(rel "$file"): frontmatter contains deprecated v1 key '$v1key' (v2 reads mixed files as v2-native and silently drops v1 fields)"
+        fail_msg "$(rel "$file"): frontmatter contains deprecated v1 key '$v1key' (v2 reads mixed files as v2-native and silently drops v1 fields) $(hint_agent frontmatter "$(basename "$file")")"
         FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
       fi
     done
     if ! frontmatter_has_key "$file" "permissions"; then
-      fail_msg "$(rel "$file"): frontmatter missing required key 'permissions' (v2 rule array)"
+      fail_msg "$(rel "$file"): frontmatter missing required key 'permissions' (v2 rule array) $(hint_agent frontmatter "$(basename "$file")")"
       FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
     elif ! extract_frontmatter "$file" 2>/dev/null | grep -Eq '^[[:space:]]*-.*action[[:space:]]*:'; then
-      fail_msg "$(rel "$file"): 'permissions' is not a non-empty rule array (no 'action:' rule found)"
+      fail_msg "$(rel "$file"): 'permissions' is not a non-empty rule array (no 'action:' rule found) $(hint_agent frontmatter "$(basename "$file")")"
       FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
     fi
     if ! frontmatter_has_key "$file" "mode"; then
-      fail_msg "$(rel "$file"): frontmatter missing explicit 'mode' (v1 defaulted to 'all'; v2 defaults to 'primary')"
+      fail_msg "$(rel "$file"): frontmatter missing explicit 'mode' (v1 defaulted to 'all'; v2 defaults to 'primary') $(hint_agent frontmatter "$(basename "$file")")"
       FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
     fi
   done
@@ -269,7 +305,7 @@ check_frontmatter() {
             # Namespaced specialist ID — allowed.
             ;;
           *)
-            fail_msg "$(rel "$file"): subagent rule does not reference a namespaced agent ID: $ruleline"
+            fail_msg "$(rel "$file"): subagent rule does not reference a namespaced agent ID: $ruleline $(hint_agent frontmatter "$(basename "$file")")"
             FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
             ;;
         esac
@@ -280,16 +316,16 @@ check_frontmatter() {
   # Skills: require a well-formed block containing `name` and `description`.
   while IFS= read -r -d '' file; do
     if ! extract_frontmatter "$file" >/dev/null 2>&1; then
-      fail_msg "$(rel "$file"): malformed frontmatter (missing opening/closing '---')"
+      fail_msg "$(rel "$file"): malformed frontmatter (missing opening/closing '---') $HINT_RERUN"
       FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
       continue
     fi
     if ! frontmatter_has_key "$file" "name"; then
-      fail_msg "$(rel "$file"): frontmatter missing required key 'name'"
+      fail_msg "$(rel "$file"): frontmatter missing required key 'name' $HINT_RERUN"
       FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
     fi
     if ! frontmatter_has_key "$file" "description"; then
-      fail_msg "$(rel "$file"): frontmatter missing required key 'description'"
+      fail_msg "$(rel "$file"): frontmatter missing required key 'description' $HINT_RERUN"
       FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
     fi
   done < <(find "$SKILLS_DIR" -name SKILL.md -print0 | sort -z)
@@ -351,10 +387,10 @@ EOF
     fi
 
     if [ -n "$missing" ]; then
-      fail_msg "$(rel "$file"): missing section(s): $missing"
+      fail_msg "$(rel "$file"): missing section(s): $missing $HINT_RERUN"
       FAIL_SECTIONS=$((FAIL_SECTIONS + 1))
     elif [ "$out_of_order" -eq 1 ]; then
-      fail_msg "$(rel "$file"): required sections present but out of order"
+      fail_msg "$(rel "$file"): required sections present but out of order $HINT_RERUN"
       info_msg "    expected order: Purpose, When to Use, Workflow, Quality Criteria, Anti-Patterns"
       info_msg "    found order:    $(printf '%s' "$headers" | tr '\n' '|' | sed 's/|/, /g; s/, $//')"
       FAIL_SECTIONS=$((FAIL_SECTIONS + 1))
@@ -380,10 +416,10 @@ check_slug_match() {
     slug=$(basename "$(dirname "$file")")
     name=$(frontmatter_value "$file" "name")
     if [ -z "$name" ]; then
-      fail_msg "$(rel "$file"): could not read 'name' from frontmatter"
+      fail_msg "$(rel "$file"): could not read 'name' from frontmatter $HINT_RERUN"
       FAIL_SLUG=$((FAIL_SLUG + 1))
     elif [ "$name" != "$slug" ]; then
-      fail_msg "$(rel "$file"): name '$name' != directory slug '$slug'"
+      fail_msg "$(rel "$file"): name '$name' != directory slug '$slug' $HINT_RERUN"
       FAIL_SLUG=$((FAIL_SLUG + 1))
     fi
   done < <(find "$SKILLS_DIR" -name SKILL.md -print0 | sort -z)
@@ -415,7 +451,7 @@ check_agent_freshness() {
 
   # Verify generator exists
   if [ ! -f "$ODIN_GENERATOR" ]; then
-    fail_msg "Odin generator not found: $ODIN_GENERATOR"
+    fail_msg "Odin generator not found: $ODIN_GENERATOR (fix: restore scripts/generate-odin-agents.sh from git — a missing generator is a broken checkout, not a template problem)"
     FAIL_ODIN_FRESHNESS=$((FAIL_ODIN_FRESHNESS + 1))
     return
   fi
@@ -429,7 +465,7 @@ check_agent_freshness() {
   local mode
   for mode in autonomous guided interactive; do
     if ! "$ODIN_GENERATOR" --mode "$mode" --print > "$tmp/odin-$mode.md" 2>/dev/null; then
-      fail_msg "agents/odin-$mode.md: generator failed"
+      fail_msg "agents/odin-$mode.md: generator failed (fix: run scripts/generate-odin-agents.sh directly to see its error, then fix the template or fragment it names; re-run: bash scripts/validate.sh)"
       FAIL_ODIN_FRESHNESS=$((FAIL_ODIN_FRESHNESS + 1))
       continue
     fi
@@ -442,20 +478,20 @@ check_agent_freshness() {
     local generated="$tmp/$f"
 
     if [ ! -f "$committed" ]; then
-      fail_msg "agents/$f: file not found"
+      fail_msg "agents/$f: file not found (fix: restore the file from git, or regenerate with: scripts/generate-odin-agents.sh)"
       FAIL_ODIN_FRESHNESS=$((FAIL_ODIN_FRESHNESS + 1))
       continue
     fi
 
     if ! diff -q "$committed" "$generated" >/dev/null 2>&1; then
-      fail_msg "agents/$f: stale (regenerate with: scripts/generate-odin-agents.sh)"
+      fail_msg "agents/$f: stale $(hint_agent body "$f")"
       FAIL_ODIN_FRESHNESS=$((FAIL_ODIN_FRESHNESS + 1))
     fi
   done
 
   # --- Subagent freshness ---
   if [ ! -f "$SUBAGENT_GENERATOR" ]; then
-    fail_msg "subagent generator not found: $SUBAGENT_GENERATOR"
+    fail_msg "subagent generator not found: $SUBAGENT_GENERATOR (fix: restore scripts/generate-subagents.sh from git — a missing generator is a broken checkout, not a template problem)"
     FAIL_ODIN_FRESHNESS=$((FAIL_ODIN_FRESHNESS + 1))
   else
     local subagent
@@ -465,19 +501,19 @@ check_agent_freshness() {
       local generated="$tmp/$f"
 
       if ! "$SUBAGENT_GENERATOR" --agent "$subagent" --print > "$generated" 2>/dev/null; then
-        fail_msg "agents/$f: subagent generator failed"
+        fail_msg "agents/$f: subagent generator failed (fix: run scripts/generate-subagents.sh directly to see its error, then fix the template or fragment it names; re-run: bash scripts/validate.sh)"
         FAIL_ODIN_FRESHNESS=$((FAIL_ODIN_FRESHNESS + 1))
         continue
       fi
 
       if [ ! -f "$committed" ]; then
-        fail_msg "agents/$f: file not found"
+        fail_msg "agents/$f: file not found (fix: restore the file from git, or regenerate with: scripts/generate-subagents.sh)"
         FAIL_ODIN_FRESHNESS=$((FAIL_ODIN_FRESHNESS + 1))
         continue
       fi
 
       if ! diff -q "$committed" "$generated" >/dev/null 2>&1; then
-        fail_msg "agents/$f: stale (regenerate with: scripts/generate-subagents.sh)"
+        fail_msg "agents/$f: stale $(hint_agent body "$f")"
         FAIL_ODIN_FRESHNESS=$((FAIL_ODIN_FRESHNESS + 1))
       fi
     done
@@ -512,12 +548,16 @@ ALL_AGENT_NAMES='odin mimir brokk heimdall kvasir bragi'
 
 # Scan one file owned by agent $2 for references to any other agent name.
 scan_isolation() {
-  local file="$1" agent="$2" other hit
+  local file="$1" agent="$2" other hit hint
+  case "$file" in
+    "$AGENTS_DIR"/*.md) hint=$(hint_agent body "$(basename "$file")") ;;
+    *) hint="$HINT_RERUN" ;;
+  esac
   for other in $ALL_AGENT_NAMES; do
     [ "$other" = "$agent" ] && continue
     while IFS= read -r hit; do
       [ -n "$hit" ] || continue
-      fail_msg "$(rel "$file"): line ${hit%%:*}: references other agent '$other'"
+      fail_msg "$(rel "$file"): line ${hit%%:*}: references other agent '$other' $hint"
       FAIL_ISOLATION=$((FAIL_ISOLATION + 1))
     done <<EOF
 $(grep -iwn "$other" "$file" 2>/dev/null || true)
@@ -579,7 +619,7 @@ check_capabilities() {
       # Check for agent names (case-insensitive, whole-word) in the description.
       for agent in odin mimir brokk heimdall kvasir bragi; do
         if echo "$line" | grep -iqw "$agent"; then
-          fail_msg "$(rel "$skill_file"): description contains agent name '$agent' (must be agent-neutral)"
+          fail_msg "$(rel "$skill_file"): description contains agent name '$agent' (must be agent-neutral) $HINT_RERUN"
           name_leaks=$((name_leaks + 1))
         fi
       done
@@ -600,7 +640,7 @@ check_capabilities() {
     # Look for "  - name:" entries (the start of a custom capability list item).
     if grep -q "^  - name:" "$custom_caps_file"; then
       fail_msg "$(rel "$custom_caps_file"): repo scaffold must remain empty (no custom entries)"
-      fail_msg "  Custom tool grants belong in the installed copy: \$CONFIG_BASE/yggdrasil/custom-capabilities.yaml"
+      fail_msg "  Custom tool grants belong in the installed copy: \$CONFIG_BASE/yggdrasil/custom-capabilities.yaml (fix: remove the custom entries from the named file; then re-run: bash scripts/validate.sh)"
       FAIL_CAPABILITIES=$((FAIL_CAPABILITIES + 1))
     fi
   fi
@@ -615,7 +655,7 @@ check_capabilities() {
   shared_skills_count=$(find "$SKILLS_DIR/shared" -name "SKILL.md" 2>/dev/null | wc -l || true)
   if [ "$shared_skills_count" -gt 0 ]; then
     fail_msg "$(rel "$SKILLS_DIR/shared"): must remain empty (no generated skills in repo)"
-    fail_msg "  Generated files like capability-inventory belong in the installed copy: \$CONFIG_BASE/skills/yggdrasil/shared/"
+    fail_msg "  Generated files like capability-inventory belong in the installed copy: \$CONFIG_BASE/skills/yggdrasil/shared/ (fix: delete the generated files from the named directory; then re-run: bash scripts/validate.sh)"
     FAIL_CAPABILITIES=$((FAIL_CAPABILITIES + 1))
   fi
   
@@ -649,7 +689,7 @@ check_parity_markers() {
   local odin_file="$AGENTS_DIR/odin-autonomous.md"
   
   if [ ! -f "$odin_file" ]; then
-    fail_msg "odin-autonomous.md not found: $odin_file"
+    fail_msg "odin-autonomous.md not found: $odin_file (fix: restore agents/odin-autonomous.md from git, or regenerate with: scripts/generate-odin-agents.sh)"
     FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
     return
   fi
@@ -701,7 +741,7 @@ check_parity_markers() {
   for marker in "${markers[@]}"; do
     # Check odin-autonomous.md (case-insensitive, fixed-string match)
     if ! grep -iF "$marker" "$odin_file" >/dev/null 2>&1; then
-      fail_msg "odin-autonomous.md: missing invariant marker: '$marker'"
+      fail_msg "odin-autonomous.md: missing invariant marker: '$marker' (fix: restore the marked doctrine in scripts/odin-generator/ — most markers live in shared-body.template.md; then run: scripts/generate-odin-agents.sh. A deliberate rewording must update the marker list in scripts/validate.sh in the same commit)"
       FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
     fi
   done
@@ -720,7 +760,7 @@ check_parity_markers() {
     "Engineering check:"
   )
 
-  local scan_file
+  local scan_file hint
   for scan_file in \
     "$SCRIPT_DIR/odin-generator/shared-body.template.md" \
     "$SCRIPT_DIR/odin-generator/preamble.template.md" \
@@ -729,9 +769,14 @@ check_parity_markers() {
     "$SKILLS_DIR"/*/*/SKILL.md
   do
     [ -f "$scan_file" ] || continue
+    case "$scan_file" in
+      "$AGENTS_DIR"/odin-*.md) hint=$(hint_agent body "$(basename "$scan_file")") ;;
+      "$SCRIPT_DIR"/odin-generator/*) hint='(fix: remove the verdict grammar from this template; then run: scripts/generate-odin-agents.sh)' ;;
+      *) hint="$HINT_RERUN" ;;
+    esac
     for marker in "${forbidden_markers[@]}"; do
       if grep -iF "$marker" "$scan_file" >/dev/null 2>&1; then
-        fail_msg "$(rel "$scan_file"): forbidden verdict-grammar marker present: '$marker'"
+        fail_msg "$(rel "$scan_file"): forbidden verdict-grammar marker present: '$marker' $hint"
         FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
       fi
     done
@@ -774,12 +819,12 @@ check_commands() {
   while IFS= read -r -d '' file; do
     # Check frontmatter parses and has required fields.
     if ! extract_frontmatter "$file" >/dev/null 2>&1; then
-      fail_msg "$(rel "$file"): malformed frontmatter (missing opening/closing '---')"
+      fail_msg "$(rel "$file"): malformed frontmatter (missing opening/closing '---') $HINT_RERUN"
       FAIL_COMMANDS=$((FAIL_COMMANDS + 1))
       continue
     fi
     if ! frontmatter_has_key "$file" "description"; then
-      fail_msg "$(rel "$file"): frontmatter missing required key 'description'"
+      fail_msg "$(rel "$file"): frontmatter missing required key 'description' $HINT_RERUN"
       FAIL_COMMANDS=$((FAIL_COMMANDS + 1))
     fi
 
@@ -788,11 +833,11 @@ check_commands() {
     if frontmatter_has_key "$file" "agent"; then
       agent=$(frontmatter_value "$file" "agent")
       if [ "$agent" != "yggdrasil/odin-interactive" ]; then
-        fail_msg "$(rel "$file"): agent field '$agent' must be exactly 'yggdrasil/odin-interactive' (the v2 path-derived agent ID)"
+        fail_msg "$(rel "$file"): agent field '$agent' must be exactly 'yggdrasil/odin-interactive' (the v2 path-derived agent ID) $HINT_RERUN"
         FAIL_COMMANDS=$((FAIL_COMMANDS + 1))
       fi
     else
-      fail_msg "$(rel "$file"): frontmatter missing required key 'agent' (must be 'yggdrasil/odin-interactive')"
+      fail_msg "$(rel "$file"): frontmatter missing required key 'agent' (must be 'yggdrasil/odin-interactive') $HINT_RERUN"
       FAIL_COMMANDS=$((FAIL_COMMANDS + 1))
     fi
 
@@ -800,17 +845,17 @@ check_commands() {
     if frontmatter_has_key "$file" "subagent"; then
       subagent=$(frontmatter_value "$file" "subagent")
       if [ "$subagent" != "false" ]; then
-        fail_msg "$(rel "$file"): subagent field must be 'false' (got '$subagent')"
+        fail_msg "$(rel "$file"): subagent field must be 'false' (got '$subagent') $HINT_RERUN"
         FAIL_COMMANDS=$((FAIL_COMMANDS + 1))
       fi
     else
-      fail_msg "$(rel "$file"): frontmatter missing required key 'subagent' (must be 'false')"
+      fail_msg "$(rel "$file"): frontmatter missing required key 'subagent' (must be 'false') $HINT_RERUN"
       FAIL_COMMANDS=$((FAIL_COMMANDS + 1))
     fi
 
     # Forbid the deprecated v1 `subtask` key (clean cutover).
     if frontmatter_has_key "$file" "subtask"; then
-      fail_msg "$(rel "$file"): frontmatter contains deprecated v1 key 'subtask' (use 'subagent')"
+      fail_msg "$(rel "$file"): frontmatter contains deprecated v1 key 'subtask' (use 'subagent') $HINT_RERUN"
       FAIL_COMMANDS=$((FAIL_COMMANDS + 1))
     fi
 
@@ -827,7 +872,7 @@ check_commands() {
     body=$(printf '%s\n' "$body" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
     
     if [ -z "$body" ]; then
-      fail_msg "$(rel "$file"): template body is empty (must contain instructions)"
+      fail_msg "$(rel "$file"): template body is empty (must contain instructions) $HINT_RERUN"
       FAIL_COMMANDS=$((FAIL_COMMANDS + 1))
     fi
   done < <(find "$COMMANDS_DIR" -name "*.md" -print0 2>/dev/null | sort -z)
@@ -952,7 +997,7 @@ EOF
       pattern='(^|[^A-Za-z0-9_-])'"$slug"'([^A-Za-z0-9_-]|$)'
       while IFS= read -r hit; do
         [ -n "$hit" ] || continue
-        fail_msg "$(rel "$file"): line ${hit%%:*}: references optional skill '$slug'"
+        fail_msg "$(rel "$file"): line ${hit%%:*}: references optional skill '$slug' $HINT_RERUN"
         FAIL_MANDATORY_ISOLATION=$((FAIL_MANDATORY_ISOLATION + 1))
       done <<EOF
 $(grep -nE "$pattern" "$file" 2>/dev/null || true)
@@ -988,7 +1033,7 @@ check_skills_license() {
 
   local file
   while IFS= read -r -d '' file; do
-    fail_msg "$(rel "$file"): license texts under skills/ are installed wholesale by setup.sh; move it to LICENSES/"
+    fail_msg "$(rel "$file"): license texts under skills/ are installed wholesale by setup.sh; move it to LICENSES/ (fix: move the file to LICENSES/ at the repo root — setup.sh never copies that directory; then re-run: bash scripts/validate.sh)"
     FAIL_SKILLS_LICENSE=$((FAIL_SKILLS_LICENSE + 1))
   done < <(find "$SKILLS_DIR" -iname 'LICENSE*' -print0 | sort -z)
 
@@ -1009,11 +1054,11 @@ main() {
 
   # Guard: required directories must exist.
   if [ ! -d "$AGENTS_DIR" ]; then
-    fail_msg "agents directory not found: $AGENTS_DIR"
+    fail_msg "agents directory not found: $AGENTS_DIR (fix: broken checkout — restore the directory from git; no template edit applies)"
     exit 2
   fi
   if [ ! -d "$SKILLS_DIR" ]; then
-    fail_msg "skills directory not found: $SKILLS_DIR"
+    fail_msg "skills directory not found: $SKILLS_DIR (fix: broken checkout — restore the directory from git; no template edit applies)"
     exit 2
   fi
 
