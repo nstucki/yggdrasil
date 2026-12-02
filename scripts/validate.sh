@@ -2,7 +2,7 @@
 #
 # validate.sh — Read-only structural validator for the Yggdrasil project.
 #
-# This script performs ten structural checks against the agent, skill, and
+# This script performs eleven structural checks against the agent, skill, and
 # command definitions and reports a per-check summary plus a final PASS/FAIL verdict.
 #
 #   1. Frontmatter parse check — every agents/*.md and skills/**/SKILL.md has a
@@ -65,6 +65,15 @@
 #      would install licensing/legal files onto every machine. Third-party
 #      license texts belong in the repo-root LICENSES/ directory, which
 #      setup.sh never copies.
+#  11. Odin permission property — the Odin preamble's permissions block must
+#      keep its deny-all first rule, and its only non-deny file-action
+#      (read/edit/glob/grep/write) rules must be exactly the four
+#      filename-scoped ledger grants (read + edit on the two-form workspace
+#      glob ending in 00-ledger.md). Any broader file-action rule — allow or
+#      ask, the whole workspace, other Workfiles, the project tree — fails,
+#      so the ledger access boundary cannot silently widen. Asserted
+#      structurally against the preamble template (the single source of all
+#      three generated Odin files); no second hand-synced copy of the array.
 #
 # GUARANTEE: This script is strictly READ-ONLY. It never creates, modifies, or
 # deletes any project file, and performs no git write operations. It only reads
@@ -136,6 +145,22 @@ rel() {
     "$REPO_ROOT"/*) printf '%s' "${1#$REPO_ROOT/}" ;;
     *) printf '%s' "$1" ;;
   esac
+}
+
+# Lowercase $1 — used for the case-insensitive permission-field comparisons
+# in Check 11 (action and effect names; resources stay case-sensitive because
+# glob matching is).
+lower_case() {
+  printf '%s' "$1" | tr '[:upper:]' '[:lower:]'
+}
+
+# Extract the value of permission-rule field $2 (e.g. 'action') from rule
+# line $1. The repo's single-line rule form quotes wildcard and glob values
+# ("*", ".yggdrasil-workspace/**/00-ledger.md") but not bare identifiers
+# (skill, subagent) — both are accepted. Prints empty when the line does not
+# carry the field in the expected form.
+perm_field() {
+  printf '%s\n' "$1" | sed -n "s/.*$2:[[:space:]]*\"\{0,1\}\([^\",}]*\).*/\1/p"
 }
 
 # ---------------------------------------------------------------------------
@@ -735,6 +760,30 @@ check_parity_markers() {
     "Baseline error"
     # Communication Policy — no silent degradation
     "undocumented abandonment"
+    # Task ledger — the orchestration-state artifact: materialization,
+    # fixed-section schema (## Task / ## Plan / ## Recovery), per-node rows,
+    # cadence, task-ID registry, single-writer, never a Deliverable
+    "00-ledger.md"
+    "three fixed sections"
+    "one row per planned node"
+    "records the Deliverable determination"
+    "once per dispatch boundary"
+    "task-ID registry"
+    "only writer"
+    "never a Deliverable"
+    # Task ledger — review gates on consumption edges
+    "review-gate node"
+    # Task ledger — orchestration-state/content split; the content half is
+    # the pre-existing Workfile no-read rule, pinned so the split cannot
+    # erode it
+    "orchestration state"
+    "You never read Workfile files"
+    # Task ledger — corroborated recovery and its explicit fallback
+    "corroboration"
+    "verified boundary"
+    "missing or stale"
+    # Final Review Gate — the ledger's completion state as a gate-check item
+    "every node closed, every gate passed"
   )
 
   local marker
@@ -1045,6 +1094,146 @@ check_skills_license() {
 }
 
 # ---------------------------------------------------------------------------
+# CHECK 11 — Odin permission property (ledger-scoped file access).
+#
+# Odin's permission array is deny-all-first with exactly one narrow exception:
+# filename-scoped read/edit access to the task ledger. The only file-action
+# (read/edit/glob/grep/write) rule permitted — allow or ask — is one of the
+# four ledger grants: read and edit on the two-form workspace glob ending in
+# 00-ledger.md, the same two-form pattern the specialists' own workspace edit
+# grants use. The check fails when:
+#   (a) the deny-all first rule is missing or not first,
+#   (b) any file-action rule with effect allow or ask grants a resource other
+#       than the two ledger patterns (the whole workspace, other Workfiles,
+#       the project tree — the boundary cannot silently widen; an ask rule
+#       opens a user-mediated pathway deny-all would otherwise refuse, so it
+#       widens the boundary too),
+#   (c) any of the four expected ledger rules is absent.
+# The property is asserted structurally against the preamble template — the
+# single source of all three generated Odin files, held byte-identical by
+# Check 4 — so no second hand-synced copy of the array exists.
+# ---------------------------------------------------------------------------
+FAIL_ODIN_PERMISSIONS=0
+
+# The two permitted file-action resources (the demonstrated two-form glob).
+ODIN_LEDGER_RESOURCE_1='.yggdrasil-workspace/**/00-ledger.md'
+ODIN_LEDGER_RESOURCE_2='**/.yggdrasil-workspace/**/00-ledger.md'
+
+check_odin_permissions() {
+  heading "Check 11: Odin permission property (ledger-scoped file access)"
+
+  local preamble="$SCRIPT_DIR/odin-generator/preamble.template.md"
+  local hint
+  hint=$(hint_agent frontmatter odin-autonomous.md)
+
+  if [ ! -f "$preamble" ]; then
+    fail_msg "scripts/odin-generator/preamble.template.md: not found (fix: restore the template from git — a missing template is a broken checkout; then run: scripts/generate-odin-agents.sh)"
+    FAIL_ODIN_PERMISSIONS=$((FAIL_ODIN_PERMISSIONS + 1))
+    return
+  fi
+
+  # The permissions block's rule lines, in array order.
+  local rules
+  rules=$(extract_frontmatter "$preamble" 2>/dev/null | awk '
+    /^permissions:/ { inperm = 1; next }
+    inperm && /^[^[:space:]]/ { inperm = 0 }
+    inperm && /^[[:space:]]*-/ { print }
+  ' || true)
+
+  if [ -z "$rules" ]; then
+    fail_msg "scripts/odin-generator/preamble.template.md: permissions block not found or has no rule lines $hint"
+    FAIL_ODIN_PERMISSIONS=$((FAIL_ODIN_PERMISSIONS + 1))
+    return
+  fi
+
+  # (a) The first rule must be the deny-all rule.
+  local first first_action first_resource first_effect
+  first=$(printf '%s\n' "$rules" | sed -n '1p')
+  first_action=$(perm_field "$first" action)
+  first_resource=$(perm_field "$first" resource)
+  first_effect=$(perm_field "$first" effect)
+  if [ "$first_action" != "*" ] || [ "$first_resource" != "*" ] || [ "$(lower_case "$first_effect")" != "deny" ]; then
+    fail_msg "scripts/odin-generator/preamble.template.md: first permissions rule must be the deny-all rule (got: $first) $hint"
+    FAIL_ODIN_PERMISSIONS=$((FAIL_ODIN_PERMISSIONS + 1))
+  fi
+
+  # (b) + (c): walk every rule. Flag any file-action allow or ask beyond the
+  # two ledger patterns, and remember which of the four expected ledger rules
+  # appear.
+  local line action resource effect
+  local have_read1=0 have_read2=0 have_edit1=0 have_edit2=0
+  while IFS= read -r line || [ -n "$line" ]; do
+    [ -n "$line" ] || continue
+    action=$(perm_field "$line" action)
+    resource=$(perm_field "$line" resource)
+    effect=$(perm_field "$line" effect)
+    if [ -z "$action" ] || [ -z "$resource" ] || [ -z "$effect" ]; then
+      fail_msg "scripts/odin-generator/preamble.template.md: unparseable permissions rule (expected the single-line rule form, values quoted or bare): $line $hint"
+      FAIL_ODIN_PERMISSIONS=$((FAIL_ODIN_PERMISSIONS + 1))
+      continue
+    fi
+    case "$(lower_case "$action")" in
+      read|edit|glob|grep|write)
+        # Any non-deny effect opens a file-access pathway: `allow` grants it
+        # outright, `ask` gates it behind user confirmation — both are
+        # beyond-scope widenings when the resource is not one of the two
+        # ledger patterns. A `deny` can only narrow and is always accepted.
+        if [ "$(lower_case "$effect")" != "deny" ]; then
+          case "$resource" in
+            "$ODIN_LEDGER_RESOURCE_1")
+              # Only the four allow-effect grants satisfy the presence
+              # requirement in (c) below.
+              if [ "$(lower_case "$effect")" = "allow" ]; then
+                case "$(lower_case "$action")" in
+                  read) have_read1=1 ;;
+                  edit) have_edit1=1 ;;
+                esac
+              fi
+              ;;
+            "$ODIN_LEDGER_RESOURCE_2")
+              if [ "$(lower_case "$effect")" = "allow" ]; then
+                case "$(lower_case "$action")" in
+                  read) have_read2=1 ;;
+                  edit) have_edit2=1 ;;
+                esac
+              fi
+              ;;
+            *)
+              fail_msg "scripts/odin-generator/preamble.template.md: file-action rule beyond the ledger scope (allow and ask effects alike — only the two 00-ledger.md patterns are permitted): $line $hint"
+              FAIL_ODIN_PERMISSIONS=$((FAIL_ODIN_PERMISSIONS + 1))
+              ;;
+          esac
+        fi
+        ;;
+    esac
+  done <<< "$rules"
+
+  # (c) All four ledger rules must be present.
+  if [ "$have_read1" -eq 0 ]; then
+    fail_msg "scripts/odin-generator/preamble.template.md: missing ledger permission rule: - {action: read, resource: \"$ODIN_LEDGER_RESOURCE_1\", effect: \"allow\"} $hint"
+    FAIL_ODIN_PERMISSIONS=$((FAIL_ODIN_PERMISSIONS + 1))
+  fi
+  if [ "$have_read2" -eq 0 ]; then
+    fail_msg "scripts/odin-generator/preamble.template.md: missing ledger permission rule: - {action: read, resource: \"$ODIN_LEDGER_RESOURCE_2\", effect: \"allow\"} $hint"
+    FAIL_ODIN_PERMISSIONS=$((FAIL_ODIN_PERMISSIONS + 1))
+  fi
+  if [ "$have_edit1" -eq 0 ]; then
+    fail_msg "scripts/odin-generator/preamble.template.md: missing ledger permission rule: - {action: edit, resource: \"$ODIN_LEDGER_RESOURCE_1\", effect: \"allow\"} $hint"
+    FAIL_ODIN_PERMISSIONS=$((FAIL_ODIN_PERMISSIONS + 1))
+  fi
+  if [ "$have_edit2" -eq 0 ]; then
+    fail_msg "scripts/odin-generator/preamble.template.md: missing ledger permission rule: - {action: edit, resource: \"$ODIN_LEDGER_RESOURCE_2\", effect: \"allow\"} $hint"
+    FAIL_ODIN_PERMISSIONS=$((FAIL_ODIN_PERMISSIONS + 1))
+  fi
+
+  if [ "$FAIL_ODIN_PERMISSIONS" -eq 0 ]; then
+    pass_msg "deny-all first; the only non-deny file-action rules are the four 00-ledger.md-scoped read/edit allows"
+  else
+    info_msg "${C_RED}${FAIL_ODIN_PERMISSIONS} permission-property failure(s)${C_RESET}"
+  fi
+}
+
+# ---------------------------------------------------------------------------
 # Main.
 # ---------------------------------------------------------------------------
 main() {
@@ -1082,9 +1271,11 @@ main() {
   printf '\n'
   check_skills_license
   printf '\n'
+  check_odin_permissions
+  printf '\n'
 
   # ---- Final summary -------------------------------------------------------
-  local total=$((FAIL_FRONTMATTER + FAIL_SECTIONS + FAIL_SLUG + FAIL_ODIN_FRESHNESS + FAIL_ISOLATION + FAIL_CAPABILITIES + FAIL_PARITY_MARKERS + FAIL_COMMANDS + FAIL_MANDATORY_ISOLATION + FAIL_SKILLS_LICENSE))
+  local total=$((FAIL_FRONTMATTER + FAIL_SECTIONS + FAIL_SLUG + FAIL_ODIN_FRESHNESS + FAIL_ISOLATION + FAIL_CAPABILITIES + FAIL_PARITY_MARKERS + FAIL_COMMANDS + FAIL_MANDATORY_ISOLATION + FAIL_SKILLS_LICENSE + FAIL_ODIN_PERMISSIONS))
 
   heading "Summary"
   printf '  %-34s %s\n' "Frontmatter parse:"        "$(fmt_count "$FAIL_FRONTMATTER")"
@@ -1097,6 +1288,7 @@ main() {
   printf '  %-34s %s\n' "Command files:"            "$(fmt_count "$FAIL_COMMANDS")"
   printf '  %-34s %s\n' "Mandatory-skill isolation:" "$(fmt_count "$FAIL_MANDATORY_ISOLATION")"
   printf '  %-34s %s\n' "License texts under skills/:" "$(fmt_count "$FAIL_SKILLS_LICENSE")"
+  printf '  %-34s %s\n' "Odin permission property:" "$(fmt_count "$FAIL_ODIN_PERMISSIONS")"
   printf '  %s\n' "----------------------------------------------------"
   printf '  %-34s %s\n' "Total failures:" "$total"
   printf '\n'

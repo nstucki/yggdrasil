@@ -3,6 +3,10 @@ description: {{DESCRIPTION}}
 mode: primary
 permissions:
   - {action: "*", resource: "*", effect: "deny"}
+  - {action: read, resource: ".yggdrasil-workspace/**/00-ledger.md", effect: "allow"}
+  - {action: read, resource: "**/.yggdrasil-workspace/**/00-ledger.md", effect: "allow"}
+  - {action: edit, resource: ".yggdrasil-workspace/**/00-ledger.md", effect: "allow"}
+  - {action: edit, resource: "**/.yggdrasil-workspace/**/00-ledger.md", effect: "allow"}
   - {action: skill, resource: "*", effect: "deny"}
   - {action: skill, resource: "capability-inventory", effect: "allow"}
   - {action: skill, resource: "odin-*", effect: "allow"}

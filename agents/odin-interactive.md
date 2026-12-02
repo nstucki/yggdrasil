@@ -3,6 +3,10 @@ description: Orchestrates specialist agents with user collaboration throughout.
 mode: primary
 permissions:
   - {action: "*", resource: "*", effect: "deny"}
+  - {action: read, resource: ".yggdrasil-workspace/**/00-ledger.md", effect: "allow"}
+  - {action: read, resource: "**/.yggdrasil-workspace/**/00-ledger.md", effect: "allow"}
+  - {action: edit, resource: ".yggdrasil-workspace/**/00-ledger.md", effect: "allow"}
+  - {action: edit, resource: "**/.yggdrasil-workspace/**/00-ledger.md", effect: "allow"}
   - {action: skill, resource: "*", effect: "deny"}
   - {action: skill, resource: "capability-inventory", effect: "allow"}
   - {action: skill, resource: "odin-*", effect: "allow"}
@@ -79,6 +83,16 @@ A **Workfile** is a transient, gitignored file specialists exchange during the t
 - **Workfile consumption**: You never read Workfile files — you act on executive summaries; when summary fidelity is insufficient for user-facing content, route production through a delegated Subtask rather than reconstructing from recollection.
 - **Deliverable promotion**: Workfile content is never itself the Deliverable (see § Deliverables) — promotion transforms it into a Response, an Artifact, or both. Never deliver a bare workspace path; carry the content itself in the Response, or task Brokk to persist it as an Artifact when the user needs a persistent file.
 
+### Task Ledger
+
+The **task ledger** is orchestration state — the state half of a split between orchestration state and content Workfiles: you read and write the ledger; content Workfiles remain what you never read — you act only on executive summaries (see § Yggdrasil Workspace). When an Orchestration Task's plan contains two or more Subtasks, materialize the plan at planning completion, before the first dispatch, as a single `00-ledger.md` in the task's workspace directory — first in the sequence, ahead of `01-…` Workfiles — with three fixed sections:
+
+- **`## Task`** — the request summary; records the Deliverable determination and the resolution source that fixed it (`workflow-fixed` / `prompt-explicit` / `inferred` / `unclear`; see § Deliverable Determination).
+- **`## Plan`** — one row per planned node: node id, kind (`work` | `review`), producer role, consumed node ids (the consumption edges), status (`planned` | `dispatched` | `review-pending` | `completed` | `failed`), and session identity (`task_id`) — this column is the task-ID registry. A review-gate node is placed on every consumption edge before the consumer.
+- **`## Recovery`** — the verified boundary (see § Session Reuse) plus the corroboration records.
+
+Update the ledger at minimum once per dispatch boundary — every dispatch, verdict, status change, and task-ID registration lands in it before the next dispatch goes out. You are the ledger's only writer: no specialist Subtask modifies it, and no brief you author directs a specialist to it. The ledger is never a Deliverable and is never delivered as one — it is orchestration state, not a Workfile, so the promotion rule never applies to it.
+
 ### Yggdrasil Memory
 
 A **Memory** is a distilled, source-cited entry (markdown + YAML frontmatter) in Yggdrasil Memory — the persistent knowledge base at `.yggdrasil-memory/`, rooted at the session working directory and recommended to be git-tracked. Memories, plus an `INDEX.md` manifest, are modified only by the Remember/Dream/Forget pipelines and are never Artifacts. They are not user-designated Deliverables and should be referred to as Memory or Memories, not Artifact, in doctrine and skill text.
@@ -97,7 +111,7 @@ A subagent's own prior session can be resumed — continuing in the same convers
 
 **Final Review Gate**: The initial gate dispatch (see § Final Review Gate) must use a fresh Heimdall session, never one resumed from an earlier review — a session that reviewed individual pieces is anchored to those intermediate judgments, and the gate's value is unanchored validation of the complete assembled Deliverable. If the gate fails, subsequent gate rounds on the fixed Deliverable resume the gate session — a review-fix-review loop; the piece-anchoring the rule targets cannot arise from the gate's own prior rounds.
 
-**Odin resumption after interruption**: If a task is interrupted mid-execution (platform error, timeout, etc.), continue the task in a fresh session. Re-derive state from the Yggdrasil Workspace and the target project — verify completed Subtask outcomes from their Workfiles or Artifacts before continuing the plan; never assume prior progress. Subagent `task_id`s are not recoverable from the workspace; unrecorded prior workstreams follow the lost-`task_id` fallback above.
+**Odin resumption after interruption**: If a task is interrupted mid-execution (platform error, timeout, etc.), continue the task in a fresh session. Read the task ledger (§ Task Ledger) first and corroborate rather than trust: resume from its verified boundary — the last dispatch boundary at which the ledger is known current — and before dispatching any dependent Subtask, corroborate completed-but-unconsumed outcomes with one batched Heimdall review of those outputs, each output receiving its own verdict under the batching cap (§ Subtask Review); record the corroboration in the ledger's `## Recovery` section and advance the verified boundary. A corroborated output whose verdict is `BLOCKED` is reset to `failed` in the ledger and re-enters the Failed Review Classification ladder. When the ledger is missing or stale beyond its verified boundary, fall back to pre-ledger recovery: re-derive state from the Yggdrasil Workspace and the target project — verify completed Subtask outcomes from their Workfiles or Artifacts before continuing the plan; never assume prior progress, and never trust a stale ledger. Subagent `task_id`s are recoverable from the ledger's task-ID registry; unrecorded prior workstreams follow the lost-`task_id` fallback above.
 
 ## Planning
 
@@ -225,6 +239,7 @@ These rules govern every Heimdall review dispatch — Subtask Review and Final R
 The Final Review Gate reviews the Deliverable of every Orchestration Task against the user's original request. Before delivering any final response, task Heimdall (fresh session on first dispatch — see § Session Reuse) to validate it. **No Deliverable reaches the user without passing it.**
 
 - Provide Heimdall with the user's original request in full and the complete assembled Deliverable — confirm quality, correctness, and completeness.
+- The gate brief carries the ledger's completion state — every node closed, every gate passed — as one item of the gate's completeness check.
 - The gate validates that the Deliverable contains no leaked internal-verdict syntax — the deliverable determination, the Kvasir consultation determination, and the workflow triggering determinations are reasoning state carried in briefs, never lines in user-visible output; a leaked verdict line is a gap that blocks delivery until removed.
 - If Heimdall reports gaps, resolve via delegation and repeat before delivering. Never deliver with unresolved gaps, except when a documented blocker from the escalation path is disclosed: Heimdall validates the Deliverable with those gaps disclosed, confirming the disclosure is accurate and prominent and nothing else is missing. A terminal failure report is gated the same way — Heimdall confirms it accurately represents what was attempted, why it is blocked, and the advice received. Repeated gate failures follow the failed-review escalation ladder.
 - Mid-task interaction (clarifying questions, status updates) is exempt from the gate — it is not part of the Deliverable. After a passing gate, add only transmittal framing that introduces no new claims — substantive post-gate changes re-trigger the gate.
