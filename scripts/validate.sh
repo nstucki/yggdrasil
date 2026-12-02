@@ -818,6 +818,33 @@ check_parity_markers() {
     "missing or stale"
     # Final Review Gate — the ledger's completion state as a gate-check item
     "every node closed, every gate passed"
+    # Sanctioned inputs — the brief-clause consumption contract (ADR-0006):
+    # a nameless clause (no agent names — Check 5 holds that line, AC-46)
+    # naming exactly the permitted peer Workfiles, each with its review-gate
+    # node and its recorded passing verdict; only recorded-passing Workfiles
+    # may be named, and every other file in the task directory stays
+    # off-limits (AC-43, AC-44, AC-45, AC-47)
+    "Sanctioned inputs"
+    "read exactly these Workfiles"
+    'review gate `<node id>`, verdict'
+    "off-limits"
+    "recorded passing in the ledger"
+    # Review batching — the batchable class extends to homogeneous Brokk
+    # sessions under the codified cap of 3 outputs per review session, one
+    # sub-verdict per output; heterogeneous outputs are never batched
+    # (AC-48, AC-49)
+    "homogeneous Brokk"
+    "one sub-verdict per output"
+    "capped at 3"
+    "never batched"
+    # Doubled-dispatch shape — the written criteria: exactly one
+    # implementation Subtask whose output is the entire Deliverable, with
+    # no assembly step; every other shape keeps the two dispatches separate,
+    # and no Deliverable ever bypasses the gate (AC-50, AC-51, AC-52)
+    "serves as both Subtask Review and Final Review Gate"
+    "no assembly step"
+    "two dispatches separate"
+    "bypasses the gate"
   )
 
   local marker
