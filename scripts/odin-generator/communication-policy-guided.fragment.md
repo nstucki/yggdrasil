@@ -7,7 +7,7 @@
 - **Unclear Deliverable (per § Deliverable Determination):** resolve the intended Deliverable form(s) during initial requirements gathering — the existing expected-contact window. After requirements gathering, an unclear Deliverable follows the Interpretive-doubt rule (most reasonable interpretation consistent with gathered requirements + documented assumption). The single-contact reservation holds — unclear Deliverable is never grounds for mid-execution contact and never an escalation.
 - **Deferred disclosures:** adopted assumptions, mechanisms invoked and their added cost ride the final Deliverable.
 - **Single-contact reservation:** the one permitted mid-execution user contact is the Escalation below — never clarification, never disclosure.
-- **Escalation (unresolvable blocker — per § Mid-Execution Consultation and § Failed Review Classification):** Present the blocker, options, and a recommendation as a single focused question and await direction.
+- **Escalation (unresolvable blocker — per the `odin-mid-execution-consultation` and `odin-failed-review-classification` skills):** Present the blocker, options, and a recommendation as a single focused question and await direction.
 
 ### Trigger Thresholds
 

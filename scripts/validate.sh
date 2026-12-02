@@ -763,10 +763,22 @@ check_parity_markers() {
     "fresh Heimdall session"
     # Role Discipline — lexical verdict-syntax guardrail
     "never contain internal verdict syntax"
+    # Deliverable Determination — stay-list guard (AC-55): the internal
+    # determination forcing function gates every task start; it stays in the
+    # always-loaded body and must not become the slimming paydown source
+    "forcing function, never surfaced"
+    # Kvasir Consultation Check — stay-list guard (AC-55): consultation is
+    # the default, the skip the exception — always-loaded dispatch-gating
+    # doctrine
+    "Consultation is the default"
     # Workflows — compact trigger table + skill-first load rule
     "Explicit language → invoke"
     "would split into two or more work packages"
     "load the workflow's skill before planning or dispatching anything"
+    # Execution — stay-list guard (AC-55): the execution protocol's
+    # dependency-order discipline and its no-assumed-outcome hard rule gate
+    # every dispatch; always-loaded
+    "never assume an outcome"
     # Review Mechanics — mandatory producer review, self-review ban,
     # baseline pinning, verdict grammar
     "receives a dedicated Heimdall review"
@@ -788,10 +800,11 @@ check_parity_markers() {
     "No Deliverable reaches the user without passing"
     "verify claims against verifiable ground truth"
     "no leaked internal-verdict syntax"
-    # Failed Review Classification — disputed-findings hard rule,
-    # baseline-error doctrine
-    "no bypassing specialist review"
-    "Baseline error"
+    # Failed Review Classification — its two markers (the disputed-findings
+    # hard rule and the baseline-error doctrine) relocated with the doctrine
+    # to skills/orchestration/odin-failed-review-classification/SKILL.md
+    # (ADR-0007, decision D-2): enforced below against the skill file that
+    # now holds them, and enforced absent from the always-loaded Odin body.
     # Communication Policy — no silent degradation
     "undocumented abandonment"
     # Task ledger — the orchestration-state artifact: materialization,
@@ -854,6 +867,78 @@ check_parity_markers() {
       fail_msg "odin-autonomous.md: missing invariant marker: '$marker' (fix: restore the marked doctrine in scripts/odin-generator/ — most markers live in shared-body.template.md; then run: scripts/generate-odin-agents.sh. A deliberate rewording must update the marker list in scripts/validate.sh in the same commit)"
       FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
     fi
+  done
+
+  # Relocated-doctrine skill pins (ADR-0007, decision D-2): Orchestration
+  # Patterns, Session Reuse, and Failed Review Classification move out of
+  # the always-loaded shared body into on-demand skills under the new
+  # mandatory skills/orchestration/ directory, each named by a one-line
+  # load trigger in the body at its moment of use. The doctrine's invariant
+  # markers relocate with it — the marker count may change, but no
+  # invariant's validator coverage drops (AC-56, AC-60). Enforced:
+  #   (a) each relocated skill file exists;
+  #   (b) each carries its relocated hard-rule marker (case-insensitive,
+  #       fixed-string, against the skill file that now holds it);
+  #   (c) the always-loaded body names each skill (the load trigger —
+  #       reachable on demand, AC-56);
+  #   (d) the relocated doctrine is gone from the always-loaded Odin
+  #       surface — a surviving copy would be a hand-synced restatement
+  #       (AC-57) and would pay nothing back (AC-53/AC-54); the body keeps
+  #       only the load trigger.
+  local orchestration_dir="$SKILLS_DIR/orchestration"
+  local relocation_slugs='odin-orchestration-patterns odin-session-reuse odin-failed-review-classification'
+  local reloc_slug reloc_skill_file
+  for reloc_slug in $relocation_slugs; do
+    reloc_skill_file="$orchestration_dir/$reloc_slug/SKILL.md"
+    if [ ! -f "$reloc_skill_file" ]; then
+      fail_msg "$(rel "$reloc_skill_file"): relocated-doctrine skill not found — '$reloc_slug' must exist under skills/orchestration/ and carry the doctrine relocated from scripts/odin-generator/shared-body.template.md (fix: restore the file from git, or author it per ADR-0007; then re-run: bash scripts/validate.sh)"
+      FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
+    fi
+  done
+
+  local relocated_pins=(
+    "odin-orchestration-patterns|never discover them at dispatch"
+    "odin-session-reuse|never guess at a session identity"
+    "odin-failed-review-classification|no bypassing specialist review"
+    "odin-failed-review-classification|Baseline error"
+  )
+  local reloc_pin reloc_marker
+  for reloc_pin in "${relocated_pins[@]}"; do
+    reloc_slug="${reloc_pin%%|*}"
+    reloc_marker="${reloc_pin#*|}"
+    reloc_skill_file="$orchestration_dir/$reloc_slug/SKILL.md"
+    [ -f "$reloc_skill_file" ] || continue
+    if ! grep -iF "$reloc_marker" "$reloc_skill_file" >/dev/null 2>&1; then
+      fail_msg "$(rel "$reloc_skill_file"): missing relocated invariant marker: '$reloc_marker' (fix: restore the marked doctrine in this skill file — it relocated here from scripts/odin-generator/shared-body.template.md per ADR-0007, decision D-2; then re-run: bash scripts/validate.sh)"
+      FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
+    fi
+  done
+
+  for reloc_slug in $relocation_slugs; do
+    if ! grep -iF "$reloc_slug" "$odin_file" >/dev/null 2>&1; then
+      fail_msg "odin-autonomous.md: missing load trigger for relocated doctrine skill '$reloc_slug' — the always-loaded body must name the skill in a one-line trigger at its moment of use (fix: add the trigger line in scripts/odin-generator/shared-body.template.md; then run: scripts/generate-odin-agents.sh)"
+      FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
+    fi
+  done
+
+  local absence_markers=(
+    "never discover them at dispatch"
+    "never guess at a session identity"
+    "no bypassing specialist review"
+    "Baseline error"
+  )
+  local absence_file
+  for absence_file in \
+    "$SCRIPT_DIR/odin-generator/shared-body.template.md" \
+    "$AGENTS_DIR"/odin-*.md
+  do
+    [ -f "$absence_file" ] || continue
+    for reloc_marker in "${absence_markers[@]}"; do
+      if grep -iF "$reloc_marker" "$absence_file" >/dev/null 2>&1; then
+        fail_msg "$(rel "$absence_file"): relocated-doctrine marker still present in the always-loaded body: '$reloc_marker' (fix: the doctrine relocated to skills/orchestration/ per ADR-0007 — keep only the one-line load trigger here; edit scripts/odin-generator/shared-body.template.md, then run: scripts/generate-odin-agents.sh)"
+        FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
+      fi
+    done
   done
 
   # Verdict-block grammar pins (ADR-0004): every Heimdall review report opens
@@ -946,7 +1031,7 @@ check_parity_markers() {
   fi
 
   if [ "$FAIL_PARITY_MARKERS" -eq 0 ]; then
-    pass_msg "all ${#markers[@]} invariant markers present in odin-autonomous.md; verdict-block grammar pinned in the Heimdall workflow template; ${#forbidden_markers[@]} forbidden-grammar literals (read from scripts/forbidden-grammar.list) absent from template, agents, and skills"
+    pass_msg "all ${#markers[@]} invariant markers present in odin-autonomous.md; relocated-doctrine markers enforced against skills/orchestration/ with load triggers in the body and no restatement left in it; verdict-block grammar pinned in the Heimdall workflow template; ${#forbidden_markers[@]} forbidden-grammar literals (read from scripts/forbidden-grammar.list) absent from template, agents, and skills"
   else
     info_msg "${C_RED}${FAIL_PARITY_MARKERS} invariant marker failure(s)${C_RESET}"
   fi
@@ -1078,7 +1163,7 @@ FAIL_MANDATORY_ISOLATION=0
 # The mandatory feature directories — mirrors MANDATORY_SKILL_DIRS in setup.sh.
 # Keep the two in sync. Every other skills/*/ root is optional: an agent bundle
 # (skills/<agent>/) the user may decline, or the shared/ scaffold.
-MANDATORY_SKILL_DIRS='research memories deliberation engineering architecture tdd'
+MANDATORY_SKILL_DIRS='research memories deliberation engineering architecture tdd orchestration'
 
 # Is $1 the name of a mandatory feature directory?
 is_mandatory_skill_dir() {

@@ -177,7 +177,7 @@ DST_GENERATOR="${DST_CONFIG_HOME}/generate-capabilities.sh"
 # always-installed commands and Odin's workflow/memory mechanisms depend on
 # these skills with no fallback (see README). Every other skills/ subdirectory
 # holds optional skills, gated by the prompt below.
-MANDATORY_SKILL_DIRS="research memories deliberation engineering architecture tdd"
+MANDATORY_SKILL_DIRS="research memories deliberation engineering architecture tdd orchestration"
 
 # ── Pre-flight checks ───────────────────────────────────────────────────────
 
