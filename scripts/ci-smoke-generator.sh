@@ -5,7 +5,10 @@
 # This test validates that the generator works correctly in a realistic config-base
 # scenario: it copies repo agents/skills/custom-caps to a temp location, runs the
 # generator, and asserts the output is correct (non-empty, expected sections present,
-# all roles populated, no agent-name leaks).
+# all roles populated, no agent-name leaks). It then covers the generator's
+# --check freshness mode (fresh, drifted, and missing-inventory installed trees,
+# AC-33/AC-35) and the freshness tripwire doctrine in the generated Odin prompts
+# (AC-34).
 #
 # This test is OUTSIDE validate.sh to preserve validate.sh's read-only/no-temp-files
 # guarantee. Run it as part of CI or pre-commit checks to catch real generator issues.
@@ -169,11 +172,164 @@ fi
 
 echo ""
 
-if [ "$failures" -eq 0 ] && [ "$failures_self" -eq 0 ]; then
-  echo "✓ All assertions passed (both scenarios)."
+# --- Scenario 3: --check freshness mode on a fresh installed tree (AC-33) ---
+# Install the inventory into the synthetic base (the same write mode setup.sh
+# uses at install time), then run --check: a current inventory must exit 0
+# with a fresh report.
+
+echo "Scenario 3: --check exits 0 on a fresh installed tree (AC-33)..."
+inventory="$tmp/skills/yggdrasil/shared/capability-inventory/SKILL.md"
+OPENCODE_CONFIG_BASE="$tmp" "$REPO_ROOT/config-home/generate-capabilities.sh" 2>/dev/null
+
+failures_check=0
+
+rc_fresh=0
+report_fresh=$(OPENCODE_CONFIG_BASE="$tmp" "$REPO_ROOT/config-home/generate-capabilities.sh" --check 2>&1) || rc_fresh=$?
+
+if [ "$rc_fresh" -eq 0 ]; then
+  echo "  ✓ --check exits 0 when the installed inventory is fresh"
+else
+  echo "  ✗ --check exits 0 when the installed inventory is fresh (exit: $rc_fresh)"
+  failures_check=$((failures_check + 1))
+fi
+
+case "$report_fresh" in
+  *Fresh:*)
+    echo "  ✓ fresh report is emitted"
+    ;;
+  *)
+    echo "  ✗ fresh report is emitted (got: $report_fresh)"
+    failures_check=$((failures_check + 1))
+    ;;
+esac
+
+echo ""
+
+# --- Scenario 4: --check detects drift on a drifted installed tree (AC-33) ---
+# Add a skill the installed inventory does not list, then run --check: it
+# must exit non-zero, report the drift naming the missing capability, and
+# leave the installed inventory byte-unchanged — staleness is detected and
+# flagged only, never auto-regenerated (AC-35). Removing the drift must
+# restore freshness.
+
+echo "Scenario 4: --check reports drift on a drifted installed tree (AC-33, AC-35)..."
+mkdir -p "$tmp/skills/yggdrasil/mimir/mimir-drift-probe"
+cat > "$tmp/skills/yggdrasil/mimir/mimir-drift-probe/SKILL.md" <<'EOF'
+---
+name: mimir-drift-probe
+description: Synthetic skill used by the smoke test to provoke capability-inventory drift.
+---
+EOF
+
+cp "$inventory" "$tmp/inventory.before"
+
+rc_stale=0
+report_stale=$(OPENCODE_CONFIG_BASE="$tmp" "$REPO_ROOT/config-home/generate-capabilities.sh" --check 2>&1) || rc_stale=$?
+
+if [ "$rc_stale" -ne 0 ]; then
+  echo "  ✓ --check exits non-zero when the installed inventory is drifted"
+else
+  echo "  ✗ --check exits non-zero when the installed inventory is drifted (exit: 0)"
+  failures_check=$((failures_check + 1))
+fi
+
+case "$report_stale" in
+  *Stale:*)
+    echo "  ✓ drift report is emitted"
+    ;;
+  *)
+    echo "  ✗ drift report is emitted (got: $report_stale)"
+    failures_check=$((failures_check + 1))
+    ;;
+esac
+
+case "$report_stale" in
+  *drift-probe*)
+    echo "  ✓ drift report names the unlisted capability"
+    ;;
+  *)
+    echo "  ✗ drift report names the unlisted capability (got: $report_stale)"
+    failures_check=$((failures_check + 1))
+    ;;
+esac
+
+if cmp -s "$tmp/inventory.before" "$inventory"; then
+  echo "  ✓ installed inventory left byte-unchanged by the check (AC-35)"
+else
+  echo "  ✗ installed inventory left byte-unchanged by the check (AC-35)"
+  failures_check=$((failures_check + 1))
+fi
+
+rm -rf "$tmp/skills/yggdrasil/mimir/mimir-drift-probe"
+
+rc_recovered=0
+report_recovered=$(OPENCODE_CONFIG_BASE="$tmp" "$REPO_ROOT/config-home/generate-capabilities.sh" --check 2>&1) || rc_recovered=$?
+
+if [ "$rc_recovered" -eq 0 ]; then
+  echo "  ✓ --check exits 0 again once the drift is removed"
+else
+  echo "  ✗ --check exits 0 again once the drift is removed (exit: $rc_recovered, got: $report_recovered)"
+  failures_check=$((failures_check + 1))
+fi
+
+echo ""
+
+# --- Scenario 5: --check on a missing installed inventory (AC-33) ---
+# Remove the installed inventory entirely, then run --check: a missing
+# inventory must also exit non-zero, with a report that says so.
+
+echo "Scenario 5: --check reports a missing installed inventory (AC-33)..."
+rm "$inventory"
+
+rc_missing=0
+report_missing=$(OPENCODE_CONFIG_BASE="$tmp" "$REPO_ROOT/config-home/generate-capabilities.sh" --check 2>&1) || rc_missing=$?
+
+if [ "$rc_missing" -ne 0 ]; then
+  echo "  ✓ --check exits non-zero when the installed inventory is missing"
+else
+  echo "  ✗ --check exits non-zero when the installed inventory is missing (exit: 0)"
+  failures_check=$((failures_check + 1))
+fi
+
+case "$report_missing" in
+  *"not found"*)
+    echo "  ✓ missing-inventory report names the absent inventory"
+    ;;
+  *)
+    echo "  ✗ missing-inventory report names the absent inventory (got: $report_missing)"
+    failures_check=$((failures_check + 1))
+    ;;
+esac
+
+echo ""
+
+# --- Scenario 6: freshness tripwire doctrine in the Odin prompts (AC-34) ---
+# The generated Odin prompts must ship the tripwire doctrine: a dispatch that
+# reveals a capability the loaded inventory does not list is flagged to the
+# user, never planned around. The shared body carries it, so all three mode
+# variants must contain it (byte-parity with the template is Check 4's job).
+
+echo "Scenario 6: freshness tripwire present in all three generated Odin prompts (AC-34)..."
+failures_tripwire=0
+
+for odin_file in odin-autonomous.md odin-guided.md odin-interactive.md; do
+  for marker in "Freshness tripwire" "never plan around the blind spot"; do
+    if grep -q "$marker" "$tmp/agents/yggdrasil/$odin_file"; then
+      echo "  ✓ $odin_file carries '$marker'"
+    else
+      echo "  ✗ $odin_file carries '$marker'"
+      failures_tripwire=$((failures_tripwire + 1))
+    fi
+  done
+done
+
+echo ""
+
+if [ "$failures" -eq 0 ] && [ "$failures_self" -eq 0 ] && [ "$failures_check" -eq 0 ] && [ "$failures_tripwire" -eq 0 ]; then
+  echo "✓ All assertions passed (all scenarios)."
   exit 0
 else
-  combined_failures=$((failures + failures_self))
+  combined_failures=$((failures + failures_self + failures_check + failures_tripwire))
   echo "✗ $combined_failures assertion(s) failed."
   exit 1
 fi

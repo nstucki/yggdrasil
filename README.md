@@ -304,7 +304,7 @@ Specialist skills (Mimir, Brokk, Heimdall, Kvasir, Bragi) are plain Markdown fil
    $CONFIG_BASE/yggdrasil/generate-capabilities.sh
    ```
 
-   This harvests the new skill's frontmatter into `$CONFIG_BASE/skills/yggdrasil/shared/capability-inventory/SKILL.md`, making it visible to Odin and Kvasir. **This step is required and nothing checks it for you** — a skill added without regeneration is invisible to planning. (`setup.sh` reruns the generator on every install and upgrade, so fresh installs are always current.)
+   This harvests the new skill's frontmatter into `$CONFIG_BASE/skills/yggdrasil/shared/capability-inventory/SKILL.md`, making it visible to Odin and Kvasir. **This step is required — nothing regenerates it for you** — a skill added without regeneration is invisible to planning. You can check for drift first by appending `--check` to the same generator command: it exits 0 when the installed inventory is fresh and non-zero with a drift report when the installed tree has moved on (or the inventory is missing). (`setup.sh` reruns the generator on every install and upgrade, so fresh installs are always current.)
 
 For example, `$CONFIG_BASE/skills/yggdrasil/brokk/brokk-shell-scripting/SKILL.md` (frontmatter `name: brokk-shell-scripting`) appears in the inventory under **implementer** as `shell-scripting` after regeneration.
 
@@ -361,7 +361,7 @@ After you add a new skill or grant a new tool to a specialist, you must regenera
 $CONFIG_BASE/yggdrasil/generate-capabilities.sh
 ```
 
-This is a one-line command that harvests all skill frontmatter and custom capabilities into a single `capability-inventory/SKILL.md` file. Without regeneration, your new skill or tool will be invisible to planning and task execution. (`setup.sh` automatically regenerates the inventory on every install and upgrade, so fresh installs are always current.)
+This is a one-line command that harvests all skill frontmatter and custom capabilities into a single `capability-inventory/SKILL.md` file. Without regeneration, your new skill or tool will be invisible to planning and task execution. To check for staleness without regenerating anything, run the same generator with `--check` — it exits 0 when the installed inventory matches the current tree, and non-zero with a drift report (or a missing-inventory report) otherwise. Detection is its whole job: nothing regenerates automatically and no session hooks exist — regeneration stays your explicit act. (`setup.sh` automatically regenerates the inventory on every install and upgrade, so fresh installs are always current.)
 
 ### Deliberation Council
 

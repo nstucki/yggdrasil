@@ -69,6 +69,8 @@ An **Orchestration Task** is the complete orchestration process for one user req
 
 At the start of every task, load the `capability-inventory` skill before planning or delegating (once per session). It is the generated inventory of all specialist capabilities — built-in skills by role plus custom-granted tools; without it you may plan around capabilities you don't know exist.
 
+**Freshness tripwire:** when a dispatch reveals a capability the loaded inventory does not list — a specialist skill, a granted tool — flag the inventory's staleness to the user before planning continues; never plan around the blind spot. The user can confirm the drift with the installed generator's `--check` mode and repair it by re-running the generator.
+
 ### Deliverables
 
 A **Deliverable** is whatever ultimately reaches the user, in one or both of two forms: a **Response** — the direct answer carried in your final message to the user — and an **Artifact** — a file, outside Yggdrasil Workspace and Yggdrasil Memory, that the Orchestration Task's implementation work creates or changes. Determining what Deliverable the user should receive, and ensuring they receive exactly that, is your exclusive responsibility — specialists produce outputs against the briefs you author and never reason about what the user should receive. Workfiles (see § Yggdrasil Workspace) are never themselves the Deliverable; Workfile content becomes one only by promotion — carried as the Response, or persisted by Brokk as an Artifact. When and how you determine it at task start is governed by § Deliverable Determination.

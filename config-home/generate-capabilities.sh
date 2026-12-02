@@ -9,6 +9,9 @@
 #   generate-capabilities.sh              # auto-resolve config base (env var, self-location, or default), write to destination
 #   generate-capabilities.sh --print      # same resolution, print to stdout only
 #   generate-capabilities.sh --config-base /custom/path --print
+#   generate-capabilities.sh --check      # freshness check: report drift between the installed
+#                                          #   inventory and the current tree, write nothing;
+#                                          #   exit 0 fresh, non-zero drifted or missing
 #
 # Config base resolution precedence:
 #   1. --config-base /path (CLI flag)
@@ -24,6 +27,7 @@
 set -euo pipefail
 
 PRINT_ONLY=0
+CHECK_ONLY=0
 CONFIG_BASE=""
 
 # Parse CLI flags.
@@ -40,6 +44,10 @@ while [ "${1:-}" != "" ]; do
       ;;
     --print)
       PRINT_ONLY=1
+      shift
+      ;;
+    --check)
+      CHECK_ONLY=1
       shift
       ;;
     *)
@@ -463,6 +471,32 @@ EOF
 }
 
 # --- Output or write ---
+
+if [ "$CHECK_ONLY" = 1 ]; then
+  # Freshness check: render through the same path that writes the installed
+  # file, then diff the render against the installed inventory. Detection
+  # only — this mode never writes, and nothing regenerates automatically.
+  check_render=$(mktemp)
+  trap 'rm -f "$check_render"' EXIT
+  render_skill > "$check_render"
+
+  if [ ! -f "$OUTPUT_FILE" ]; then
+    echo "Stale: installed capability inventory not found: $OUTPUT_FILE"
+    echo "Regenerate with: $CONFIG_BASE/yggdrasil/generate-capabilities.sh"
+    exit 1
+  fi
+
+  if diff -q "$OUTPUT_FILE" "$check_render" >/dev/null 2>&1; then
+    echo "Fresh: capability inventory matches the installed tree: $OUTPUT_FILE"
+    exit 0
+  else
+    echo "Stale: capability inventory is out of date with the installed tree: $OUTPUT_FILE"
+    echo "Drift (installed vs. current):"
+    diff -u "$OUTPUT_FILE" "$check_render" || true
+    echo "Regenerate with: $CONFIG_BASE/yggdrasil/generate-capabilities.sh"
+    exit 1
+  fi
+fi
 
 if [ "$PRINT_ONLY" = 1 ]; then
   render_skill
