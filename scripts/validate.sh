@@ -818,6 +818,12 @@ check_parity_markers() {
     "task-ID registry"
     "only writer"
     "never a Deliverable"
+    # Task ledger — internal-only visibility: the ledger and its contents
+    # are internal orchestration state, never quoted, echoed, summarized,
+    # or narrated in user-visible output (Responses and mid-task messages
+    # alike); reads and writes happen silently
+    "quote, echo, summarize, or narrate"
+    "ledger reads and writes happen silently"
     # Task ledger — review gates on consumption edges
     "review-gate node"
     # Task ledger — orchestration-state/content split; the content half is
@@ -831,6 +837,10 @@ check_parity_markers() {
     "missing or stale"
     # Final Review Gate — the ledger's completion state as a gate-check item
     "every node closed, every gate passed"
+    # Final Review Gate — leak-detection enumeration extended to the task
+    # ledger: internal orchestration state, never quoted or narrated in
+    # the Deliverable
+    "never quoted or narrated in the Deliverable"
     # Sanctioned inputs — the brief-clause consumption contract (ADR-0006):
     # a nameless clause (no agent names — Check 5 holds that line, AC-46)
     # naming exactly the permitted peer Workfiles, each with its review-gate
