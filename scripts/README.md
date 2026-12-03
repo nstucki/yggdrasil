@@ -78,7 +78,7 @@ Read-only structural validator that performs twelve checks:
 8. **Command files** — Command definitions have valid frontmatter (`agent` pinned to exactly `yggdrasil/odin-interactive`, `subagent: false`, no deprecated `subtask` key) and a non-empty template body
 9. **Mandatory-skill isolation** — No skill under a mandatory feature directory references the slug of a skill that ships only with an optional agent bundle
 10. **No license texts under skills/** — license files live in the repo-root `LICENSES/` directory, which `setup.sh` never copies
-11. **Odin permission property** — the Odin preamble keeps its deny-all first rule, and its only non-deny file-action (`read`/`edit`/`glob`/`grep`/`write`) rules are the four filename-scoped `00-ledger.md` ledger grants; any broader rule — allow or `ask` alike — fails, so the ledger access boundary cannot silently widen
+11. **Odin permission property** — the Odin preamble keeps its deny-all first rule, and no file-action (`read`/`edit`/`glob`/`grep`/`write`) rule with effect `allow` or `ask` may appear in the preamble template or in any generated Odin file: the orchestrator holds no file tools by design, so any such rule — any resource, allow or `ask` alike — fails, and the empty file-tool surface cannot silently reappear or widen
 12. **Memory entry-schema divergence guard** — the memory-curation skill's two ```yaml schema blocks are both structurally required and must be identical; a missing or extra block, an unterminated fence, or any difference between the two copies fails
 
 **Usage:**

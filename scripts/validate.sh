@@ -70,14 +70,15 @@
 #      license texts belong in the repo-root LICENSES/ directory, which
 #      setup.sh never copies.
 #  11. Odin permission property — the Odin preamble's permissions block must
-#      keep its deny-all first rule, and its only non-deny file-action
-#      (read/edit/glob/grep/write) rules must be exactly the four
-#      filename-scoped ledger grants (read + edit on the two-form workspace
-#      glob ending in 00-ledger.md). Any broader file-action rule — allow or
-#      ask, the whole workspace, other Workfiles, the project tree — fails,
-#      so the ledger access boundary cannot silently widen. Asserted
-#      structurally against the preamble template (the single source of all
-#      three generated Odin files); no second hand-synced copy of the array.
+#      keep its deny-all first rule, and no file-action
+#      (read/edit/glob/grep/write) rule with effect allow or ask may appear
+#      in the preamble template or in any generated Odin file: the
+#      orchestrator holds no file tools by design. Any such rule — allow or
+#      ask, any resource — fails, so the empty file-tool surface cannot
+#      silently reappear or widen. Asserted structurally against the
+#      preamble template (the single source of all three generated Odin
+#      files) and against the generated files themselves; no second
+#      hand-synced copy of the array.
 #  12. Memory entry-schema divergence guard — the memory entry schema exists
 #      twice inside skills/memories/brokk-memory-curation/SKILL.md: the
 #      operative frontmatter schema (§ Entry Frontmatter Schema) and the copy
@@ -171,7 +172,7 @@ lower_case() {
 
 # Extract the value of permission-rule field $2 (e.g. 'action') from rule
 # line $1. The repo's single-line rule form quotes wildcard and glob values
-# ("*", ".yggdrasil-workspace/**/00-ledger.md") but not bare identifiers
+# ("*", "yggdrasil/bragi") but not bare identifiers
 # (skill, subagent) — both are accepted. Prints empty when the line does not
 # carry the field in the expected form.
 perm_field() {
@@ -807,51 +808,52 @@ check_parity_markers() {
     # now holds them, and enforced absent from the always-loaded Odin body.
     # Communication Policy — no silent degradation
     "undocumented abandonment"
-    # Task ledger — the orchestration-state artifact: materialization,
-    # fixed-section schema (## Task / ## Plan / ## Recovery), per-node rows,
-    # cadence, task-ID registry, single-writer, never a Deliverable
-    "00-ledger.md"
-    "three fixed sections"
-    "one row per planned node"
-    "records the Deliverable determination"
-    "once per dispatch boundary"
-    "task-ID registry"
-    "only writer"
-    "never a Deliverable"
-    # Task ledger — internal-only visibility: the ledger and its contents
-    # are internal orchestration state, never quoted, echoed, summarized,
-    # or narrated in user-visible output (Responses and mid-task messages
-    # alike); reads and writes happen silently
-    "quote, echo, summarize, or narrate"
-    "ledger reads and writes happen silently"
-    # Task ledger — review gates on consumption edges
-    "review-gate node"
-    # Task ledger — orchestration-state/content split; the content half is
-    # the pre-existing Workfile no-read rule, pinned so the split cannot
+    # Orchestration State — the pre-existing Workfile no-read rule: the
+    # content half of the state/content split, pinned so the split cannot
     # erode it
-    "orchestration state"
     "You never read Workfile files"
-    # Task ledger — corroborated recovery and its explicit fallback
-    "corroboration"
-    "verified boundary"
-    "missing or stale"
-    # Final Review Gate — the ledger's completion state as a gate-check item
+    # Orchestration State — the in-context-state section: title, the
+    # never-persisted rule, plan-node vocabulary, the no-mandated-format
+    # rule, and the capability-enforced role boundaries
+    "## Orchestration State"
+    "orchestration state"
+    "never persisted as a file"
+    "one entry per planned node"
+    "review-gate node"
+    "no schema, no fixed sections"
+    "enforced by capability, not instruction"
+    # Orchestration State — the dispatch-boundary status recap: the
+    # practice that keeps in-context state and the execution transcript
+    # aligned without any state record
+    "dispatch-boundary status recap"
+    "drift self-check"
+    # Orchestration State — resumption after interruption: no persisted
+    # state to trust, re-derivation from Workfiles and the target project,
+    # the unverified-until-corroborated rule, completed-but-unconsumed
+    # corroboration under the batching cap, and the lost-task_id fallback
+    # as the standard path
+    "no persisted state to trust"
+    "Re-derive state from the Yggdrasil Workspace Workfiles"
+    "unverified until corroborated"
+    "completed-but-unconsumed"
+    "in proportion to what the dependent Subtask is about to consume"
+    'lost-`task_id` fallback'
+    # Final Review Gate — the completion assertion plus its explicit
+    # evidence trail, verified against actual outputs rather than trusted
     "every node closed, every gate passed"
-    # Final Review Gate — leak-detection enumeration extended to the task
-    # ledger: internal orchestration state, never quoted or narrated in
-    # the Deliverable
-    "never quoted or narrated in the Deliverable"
+    "evidence trail"
+    "rather than trusting the assertion"
     # Sanctioned inputs — the brief-clause consumption contract (ADR-0006):
     # a nameless clause (no agent names — Check 5 holds that line, AC-46)
     # naming exactly the permitted peer Workfiles, each with its review-gate
-    # node and its recorded passing verdict; only recorded-passing Workfiles
-    # may be named, and every other file in the task directory stays
-    # off-limits (AC-43, AC-44, AC-45, AC-47)
+    # node and its passing verdict; only Workfiles whose passing review is
+    # evidenced by Heimdall's review output may be named, and every other
+    # file in the task directory stays off-limits (AC-43, AC-44, AC-45, AC-47)
     "Sanctioned inputs"
     "read exactly these Workfiles"
     'review gate `<node id>`, verdict'
     "off-limits"
-    "recorded passing in the ledger"
+    "authoritative source"
     # Review batching — the batchable class extends to homogeneous Brokk
     # sessions under the codified cap of 3 outputs per review session, one
     # sub-verdict per output; heterogeneous outputs are never batched
@@ -1303,33 +1305,32 @@ check_skills_license() {
 }
 
 # ---------------------------------------------------------------------------
-# CHECK 11 — Odin permission property (ledger-scoped file access).
+# CHECK 11 — Odin permission property (no file tools).
 #
-# Odin's permission array is deny-all-first with exactly one narrow exception:
-# filename-scoped read/edit access to the task ledger. The only file-action
-# (read/edit/glob/grep/write) rule permitted — allow or ask — is one of the
-# four ledger grants: read and edit on the two-form workspace glob ending in
-# 00-ledger.md, the same two-form pattern the specialists' own workspace edit
-# grants use. The check fails when:
-#   (a) the deny-all first rule is missing or not first,
-#   (b) any file-action rule with effect allow or ask grants a resource other
-#       than the two ledger patterns (the whole workspace, other Workfiles,
-#       the project tree — the boundary cannot silently widen; an ask rule
-#       opens a user-mediated pathway deny-all would otherwise refuse, so it
-#       widens the boundary too),
-#   (c) any of the four expected ledger rules is absent.
+# Odin's permission array is deny-all-first with no file-action exceptions:
+# the orchestrator holds no file tools by design — its role boundaries
+# (never reading Workfiles, never reading artifacts, acting only on
+# executive summaries) are enforced by capability, not instruction. No
+# read/edit/glob/grep/write rule — on any resource, with effect allow or
+# ask — may appear in the preamble template or in any generated Odin
+# file; the four deleted filename-scoped read/edit grants are the
+# regression this guards against, and an ask rule opens a user-mediated
+# pathway deny-all would otherwise refuse, so it widens the boundary too.
+# The check fails when:
+#   (a) the deny-all first rule is missing or not first in the preamble
+#       template,
+#   (b) any file-action rule with effect allow or ask appears in the
+#       preamble template or in any generated agents/odin-*.md file.
 # The property is asserted structurally against the preamble template — the
-# single source of all three generated Odin files, held byte-identical by
-# Check 4 — so no second hand-synced copy of the array exists.
+# single source of all three generated Odin files — and against the
+# generated files themselves (held byte-identical to the template by
+# Check 4, so a divergence on either side is caught); no second hand-synced
+# copy of the array exists.
 # ---------------------------------------------------------------------------
 FAIL_ODIN_PERMISSIONS=0
 
-# The two permitted file-action resources (the demonstrated two-form glob).
-ODIN_LEDGER_RESOURCE_1='.yggdrasil-workspace/**/00-ledger.md'
-ODIN_LEDGER_RESOURCE_2='**/.yggdrasil-workspace/**/00-ledger.md'
-
 check_odin_permissions() {
-  heading "Check 11: Odin permission property (ledger-scoped file access)"
+  heading "Check 11: Odin permission property (no file tools)"
 
   local preamble="$SCRIPT_DIR/odin-generator/preamble.template.md"
   local hint
@@ -1366,77 +1367,46 @@ check_odin_permissions() {
     FAIL_ODIN_PERMISSIONS=$((FAIL_ODIN_PERMISSIONS + 1))
   fi
 
-  # (b) + (c): walk every rule. Flag any file-action allow or ask beyond the
-  # two ledger patterns, and remember which of the four expected ledger rules
-  # appear.
-  local line action resource effect
-  local have_read1=0 have_read2=0 have_edit1=0 have_edit2=0
-  while IFS= read -r line || [ -n "$line" ]; do
-    [ -n "$line" ] || continue
-    action=$(perm_field "$line" action)
-    resource=$(perm_field "$line" resource)
-    effect=$(perm_field "$line" effect)
-    if [ -z "$action" ] || [ -z "$resource" ] || [ -z "$effect" ]; then
-      fail_msg "scripts/odin-generator/preamble.template.md: unparseable permissions rule (expected the single-line rule form, values quoted or bare): $line $hint"
-      FAIL_ODIN_PERMISSIONS=$((FAIL_ODIN_PERMISSIONS + 1))
-      continue
-    fi
-    case "$(lower_case "$action")" in
-      read|edit|glob|grep|write)
-        # Any non-deny effect opens a file-access pathway: `allow` grants it
-        # outright, `ask` gates it behind user confirmation — both are
-        # beyond-scope widenings when the resource is not one of the two
-        # ledger patterns. A `deny` can only narrow and is always accepted.
-        if [ "$(lower_case "$effect")" != "deny" ]; then
-          case "$resource" in
-            "$ODIN_LEDGER_RESOURCE_1")
-              # Only the four allow-effect grants satisfy the presence
-              # requirement in (c) below.
-              if [ "$(lower_case "$effect")" = "allow" ]; then
-                case "$(lower_case "$action")" in
-                  read) have_read1=1 ;;
-                  edit) have_edit1=1 ;;
-                esac
-              fi
-              ;;
-            "$ODIN_LEDGER_RESOURCE_2")
-              if [ "$(lower_case "$effect")" = "allow" ]; then
-                case "$(lower_case "$action")" in
-                  read) have_read2=1 ;;
-                  edit) have_edit2=1 ;;
-                esac
-              fi
-              ;;
-            *)
-              fail_msg "scripts/odin-generator/preamble.template.md: file-action rule beyond the ledger scope (allow and ask effects alike — only the two 00-ledger.md patterns are permitted): $line $hint"
-              FAIL_ODIN_PERMISSIONS=$((FAIL_ODIN_PERMISSIONS + 1))
-              ;;
-          esac
-        fi
-        ;;
-    esac
-  done <<< "$rules"
-
-  # (c) All four ledger rules must be present.
-  if [ "$have_read1" -eq 0 ]; then
-    fail_msg "scripts/odin-generator/preamble.template.md: missing ledger permission rule: - {action: read, resource: \"$ODIN_LEDGER_RESOURCE_1\", effect: \"allow\"} $hint"
-    FAIL_ODIN_PERMISSIONS=$((FAIL_ODIN_PERMISSIONS + 1))
-  fi
-  if [ "$have_read2" -eq 0 ]; then
-    fail_msg "scripts/odin-generator/preamble.template.md: missing ledger permission rule: - {action: read, resource: \"$ODIN_LEDGER_RESOURCE_2\", effect: \"allow\"} $hint"
-    FAIL_ODIN_PERMISSIONS=$((FAIL_ODIN_PERMISSIONS + 1))
-  fi
-  if [ "$have_edit1" -eq 0 ]; then
-    fail_msg "scripts/odin-generator/preamble.template.md: missing ledger permission rule: - {action: edit, resource: \"$ODIN_LEDGER_RESOURCE_1\", effect: \"allow\"} $hint"
-    FAIL_ODIN_PERMISSIONS=$((FAIL_ODIN_PERMISSIONS + 1))
-  fi
-  if [ "$have_edit2" -eq 0 ]; then
-    fail_msg "scripts/odin-generator/preamble.template.md: missing ledger permission rule: - {action: edit, resource: \"$ODIN_LEDGER_RESOURCE_2\", effect: \"allow\"} $hint"
-    FAIL_ODIN_PERMISSIONS=$((FAIL_ODIN_PERMISSIONS + 1))
-  fi
+  # (b): walk every rule of the preamble template and of each generated
+  # Odin file. No file-action rule may carry a non-deny effect — any
+  # allow or ask re-opens a file-access pathway (the four deleted
+  # workspace-glob read/edit grants are the regression this guards
+  # against); a deny can only narrow and is always accepted.
+  local scan_file file_rules line action resource effect
+  for scan_file in "$preamble" "$AGENTS_DIR"/odin-*.md; do
+    [ -f "$scan_file" ] || continue
+    file_rules=$(extract_frontmatter "$scan_file" 2>/dev/null | awk '
+      /^permissions:/ { inperm = 1; next }
+      inperm && /^[^[:space:]]/ { inperm = 0 }
+      inperm && /^[[:space:]]*-/ { print }
+    ' || true)
+    while IFS= read -r line || [ -n "$line" ]; do
+      [ -n "$line" ] || continue
+      action=$(perm_field "$line" action)
+      resource=$(perm_field "$line" resource)
+      effect=$(perm_field "$line" effect)
+      if [ -z "$action" ] || [ -z "$resource" ] || [ -z "$effect" ]; then
+        fail_msg "$(rel "$scan_file"): unparseable permissions rule (expected the single-line rule form, values quoted or bare): $line $hint"
+        FAIL_ODIN_PERMISSIONS=$((FAIL_ODIN_PERMISSIONS + 1))
+        continue
+      fi
+      case "$(lower_case "$action")" in
+        read|edit|glob|grep|write)
+          # Odin holds no file tools by design: any non-deny effect on a
+          # file action is a forbidden widening — `allow` grants access
+          # outright, `ask` gates it behind user confirmation, and both
+          # fail alike.
+          if [ "$(lower_case "$effect")" != "deny" ]; then
+            fail_msg "$(rel "$scan_file"): file-action rule with a non-deny effect — Odin holds no file tools, so any file-action allow or ask fails: $line $hint"
+            FAIL_ODIN_PERMISSIONS=$((FAIL_ODIN_PERMISSIONS + 1))
+          fi
+          ;;
+      esac
+    done <<< "$file_rules"
+  done
 
   if [ "$FAIL_ODIN_PERMISSIONS" -eq 0 ]; then
-    pass_msg "deny-all first; the only non-deny file-action rules are the four 00-ledger.md-scoped read/edit allows"
+    pass_msg "deny-all first; no non-deny file-action rules in the preamble template or any generated Odin file"
   else
     info_msg "${C_RED}${FAIL_ODIN_PERMISSIONS} permission-property failure(s)${C_RESET}"
   fi
