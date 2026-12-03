@@ -20,6 +20,7 @@ permissions:
   - {action: shell, resource: "git rm*", effect: "allow"}
   - {action: shell, resource: "git mv*", effect: "allow"}
   - {action: shell, resource: "git commit -m*", effect: "allow"}
+  - {action: shell, resource: "git commit -F*", effect: "allow"}
   - {action: shell, resource: "git commit --dry-run*", effect: "allow"}
   - {action: shell, resource: "git stash", effect: "allow"}
   - {action: shell, resource: "git stash list", effect: "allow"}
@@ -28,6 +29,10 @@ permissions:
   - {action: shell, resource: "git commit --amend*", effect: "deny"}
   - {action: shell, resource: "git commit -m* --amend*", effect: "deny"}
   - {action: shell, resource: "git commit -m*--amend*", effect: "deny"}
+  - {action: shell, resource: "git commit -F* --amend*", effect: "deny"}
+  - {action: shell, resource: "git commit -F*--amend*", effect: "deny"}
+  - {action: shell, resource: "git commit -F -", effect: "deny"}
+  - {action: shell, resource: "git commit -F-", effect: "deny"}
   - {action: shell, resource: "git stash drop*", effect: "deny"}
   - {action: shell, resource: "git stash clear*", effect: "deny"}
   - {action: shell, resource: "git*&&*", effect: "deny"}
