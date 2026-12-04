@@ -11,7 +11,8 @@
 # deliverable determination, the consultation-count forcing function, and
 # the workflow triggering lines) were removed from the doctrine because
 # they leaked into user-visible output as copyable templates (ADR-0025 —
-# external decision record, not checked into this repo).
+# a decision record since removed with docs/architecture/; rationale
+# restated here).
 Deliverable: response=
 substantive Subtasks=
 Deliberation check:

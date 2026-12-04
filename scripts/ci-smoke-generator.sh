@@ -12,6 +12,24 @@
 #
 # This test is OUTSIDE validate.sh to preserve validate.sh's read-only/no-temp-files
 # guarantee. Run it as part of CI or pre-commit checks to catch real generator issues.
+#
+# Acceptance criteria restated inline (referenced below by their labels):
+#
+#   AC-33  Given an installed configuration tree whose capability
+#          inventory is out of date with respect to its installed skills,
+#          when the freshness check runs against that tree, then the
+#          drift is reported.
+#   AC-34  Given a task in which a dispatch reveals a capability the
+#          loaded inventory does not list, when planning continues, then
+#          Odin flags the inventory staleness to the user rather than
+#          planning around the blind spot.
+#   AC-35  Given the shipped framework after the change, when it is
+#          installed, then no session hooks or automatic regeneration
+#          run — staleness is detected and flagged only.
+#
+# Criterion text restated verbatim from the modernization task's
+# requirements document (a gitignored task Workfile, not checked into
+# this repo); US tags dropped.
 
 set -euo pipefail
 

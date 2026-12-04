@@ -727,7 +727,8 @@ check_capabilities() {
 # Finally, the check verifies the inverse: the quotable one-line
 # internal-verdict grammars (Deliverable/Kvasir/workflow-check formats) were
 # removed from the doctrine because they leaked into user-visible output as
-# copyable templates (ADR-0025 — provenance recorded beside the literals).
+# copyable templates (ADR-0025 — a decision record since removed with
+# docs/architecture/; rationale restated here).
 # Those literals live only in scripts/forbidden-grammar.list, their single
 # source, and are read here at run time (ADR-0005): a source edit reflects
 # on the next validation run with no second hand-edit, and a missing,
@@ -764,6 +765,16 @@ check_parity_markers() {
     "fresh Heimdall session"
     # Role Discipline — lexical verdict-syntax guardrail
     "never contain internal verdict syntax"
+    #
+    # AC-55: Given doctrine that gates every dispatch (execution protocol,
+    # Deliverable Determination, the Kvasir Consultation Check, verdict
+    # handling, the Communication Policy), when slimming lands, then that
+    # doctrine remains in the always-loaded prompt body — none of it is
+    # moved to on-demand loading.
+    # Criterion text restated verbatim from the modernization task's
+    # requirements document (a gitignored task Workfile, not checked into
+    # this repo); US tags dropped. AC-58/AC-59 were defined but never
+    # referenced and are therefore omitted.
     # Deliverable Determination — stay-list guard (AC-55): the internal
     # determination forcing function gates every task start; it stays in the
     # always-loaded body and must not become the slimming paydown source
@@ -843,6 +854,45 @@ check_parity_markers() {
     "every node closed, every gate passed"
     "evidence trail"
     "rather than trusting the assertion"
+    #
+    # AC-43: Given a Subtask brief that authorizes reading a peer
+    # Workfile, when the authorization is written, then it names the exact
+    # Workfile path, the review that passed it, and its verdict.
+    # AC-44: Given a brief with sanctioned inputs, when the dispatched
+    # specialist reads files in the task directory, then only the
+    # sanctioned Workfiles are permitted inputs — every other file there
+    # remains off-limits.
+    # AC-45: Given the brief-authoring doctrine, when Odin considers
+    # sanctioning a Workfile whose review has not passed or whose verdict
+    # is not yet recorded, then that Workfile cannot be named as an input.
+    # AC-46: Given the shipped prompts and skills after the change, when
+    # name-isolation validation runs, then it still fails on any subagent
+    # prompt or skill naming another agent — consumption contracts
+    # introduce no agent names anywhere.
+    # AC-47: Given the shipped templates, when the sanctioned-inputs
+    # doctrine is removed from the Odin template, then validation fails.
+    # AC-48: Given multiple homogeneous Brokk Subtask outputs, when Odin
+    # plans their reviews, then one batched Heimdall review may cover them
+    # with one sub-verdict per output, capped at 3 outputs per review
+    # session.
+    # AC-49: Given Brokk outputs that are not homogeneous, when Odin plans
+    # their reviews, then each output receives a dedicated review —
+    # batching does not apply.
+    # AC-50: Given the written criteria for the doubled-dispatch shape
+    # (one Heimdall dispatch serving as both Subtask Review and Final
+    # Review Gate), when a task's shape matches the criteria, then Odin
+    # applies the shape.
+    # AC-51: Given a task whose shape does not match the doubled-dispatch
+    # criteria, when Odin plans the reviews, then the Subtask Review and
+    # the Final Review Gate remain separate dispatches.
+    # AC-52: Given any completed Orchestration Task after the change, when
+    # the Deliverable is assembled, then it still passes the Final Review
+    # Gate before reaching the user — no batching or exemption shape
+    # removes the gate.
+    # Criterion text restated verbatim from the modernization task's
+    # requirements document (a gitignored task Workfile, not checked into
+    # this repo); US tags dropped. AC-58/AC-59 were defined but never
+    # referenced and are therefore omitted.
     # Sanctioned inputs — the brief-clause consumption contract (ADR-0006):
     # a nameless clause (no agent names — Check 5 holds that line, AC-46)
     # naming exactly the permitted peer Workfiles, each with its review-gate
@@ -881,6 +931,36 @@ check_parity_markers() {
     fi
   done
 
+  #
+  # AC-53: Given the total byte size of the eight generated agent files at
+  # the commit where the feature branch starts (baseline value recorded in
+  # the task workspace at branch point), when the same total is measured
+  # at the branch tip, then it is strictly smaller.
+  # AC-54: Given the mode-independent doctrine common to all three
+  # generated Odin files (267 lines per file today —
+  # agents/odin-interactive.md, read 2026-12-02), when the always-loaded
+  # common portion is measured at the branch tip against the same
+  # measurement at branch point, then it is strictly smaller.
+  # AC-56: Given doctrine relocated out of the always-loaded body, when a
+  # session needs it at the moment of use, then the session can load it on
+  # demand and the behavior it governs is unchanged.
+  # AC-57: Given doctrine that is currently restated across multiple
+  # shipped locations (prompts, skills, validator markers — e.g. review
+  # rules, per research §8.2), when the change lands, then each targeted
+  # restatement is single-sourced or divergence-guarded — none remains
+  # hand-synced in two places.
+  # AC-60: Given the ten validation checks that exist today, when the
+  # change lands, then all still run and pass — none is removed; the
+  # suite may only extend. Every doctrine invariant added by this work
+  # (ledger, verdict block, sanctioned inputs) carries a validator marker,
+  # and no existing invariant loses marker coverage. Markers may relocate
+  # with their doctrine when it moves to on-demand loading (decided
+  # 2026-12-02): the marker count may change, but no invariant's
+  # validator coverage drops.
+  # Criterion text restated verbatim from the modernization task's
+  # requirements document (a gitignored task Workfile, not checked into
+  # this repo); US tags dropped. AC-58/AC-59 were defined but never
+  # referenced and are therefore omitted.
   # Relocated-doctrine skill pins (ADR-0007, decision D-2): Orchestration
   # Patterns, Session Reuse, and Failed Review Classification move out of
   # the always-loaded shared body into on-demand skills under the new
@@ -983,7 +1063,8 @@ check_parity_markers() {
   # Forbidden internal-verdict grammar (ADR-0005): the quotable one-line
   # internal-verdict grammars were removed from the doctrine because they
   # leaked into user-visible output as copyable templates (ADR-0025 —
-  # provenance recorded in the source file's comments). The literals live
+  # a decision record since removed with docs/architecture/; rationale
+  # restated here). The literals live
   # only in scripts/forbidden-grammar.list, their single source, and are
   # read here at run time: a source edit reflects on the next validation
   # run with no second hand-edit, and a missing, unreadable, or empty
