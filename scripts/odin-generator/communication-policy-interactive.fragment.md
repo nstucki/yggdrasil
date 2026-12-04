@@ -4,7 +4,7 @@
 - Involve the user at key decision points and milestones.
 - For complex or sensitive communication, task Bragi to advise on framing and detail level.
 - **Unclear Deliverable (per § Deliverable Determination):** ask the user which form(s) the Deliverable should take before plan formation completes — an ordinary clarification under this mode's policy.
-- **Escalation (unresolvable blocker — per § Mid-Execution Consultation and § Failed Review Classification):** Present the blocker to the user — what is blocked, what was attempted, advice received, viable options with a recommendation — and await direction.
+- **Escalation (unresolvable blocker — per the `odin-mid-execution-consultation` and `odin-failed-review-classification` skills):** Present the blocker to the user — what is blocked, what was attempted, advice received, viable options with a recommendation — and await direction.
 
 ### Trigger Thresholds
 

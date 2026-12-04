@@ -2,7 +2,7 @@
 #
 # validate.sh — Read-only structural validator for the Yggdrasil project.
 #
-# This script performs ten structural checks against the agent, skill, and
+# This script performs twelve structural checks against the agent, skill, and
 # command definitions and reports a per-check summary plus a final PASS/FAIL verdict.
 #
 #   1. Frontmatter parse check — every agents/*.md and skills/**/SKILL.md has a
@@ -39,13 +39,17 @@
 #      heimdall, kvasir, bragi — case-insensitive, whole-word match). Also verifies the
 #      repo's config-home/custom-capabilities.yaml and skills/shared/ remain empty (no custom tool
 #      grants or generated files in the repo).
-#   7. Odin agent invariant markers (rule strings present in generated agent;
-#      removed verdict grammars absent everywhere) — a curated list of
-#      distinctive strings (invariant markers) must appear in
-#      agents/odin-autonomous.md to guard invariant orchestration rules
-#      against accidental drops during template edits, and the removed
-#      internal-verdict grammar strings must stay absent from the generator
-#      sources, the generated agents, and every skill file.
+#   7. Invariant markers, verdict-block grammar, forbidden grammar — a
+#      curated list of distinctive strings (invariant markers) must appear
+#      in agents/odin-autonomous.md to guard invariant orchestration rules
+#      against accidental drops during template edits; the fenced
+#      `yggdrasil-verdict` block grammar must appear in the Heimdall
+#      workflow template (its single definition site, ADR-0004); and the
+#      forbidden internal-verdict grammar literals — read at run time from
+#      scripts/forbidden-grammar.list, their single source (ADR-0005) —
+#      must stay absent from the generator sources, the generated agents,
+#      and every skill file. A missing, unreadable, or empty source file
+#      is itself a validation failure.
 #   8. Command file validation — every commands/*.md has required frontmatter
 #      (`description`), an `agent` field pinned to exactly
 #      `yggdrasil/odin-interactive` (the v2 path-derived ID of the installed
@@ -65,6 +69,27 @@
 #      would install licensing/legal files onto every machine. Third-party
 #      license texts belong in the repo-root LICENSES/ directory, which
 #      setup.sh never copies.
+#  11. Odin permission property — the Odin preamble's permissions block must
+#      keep its deny-all first rule, and no file-action
+#      (read/edit/glob/grep/write) rule with effect allow or ask may appear
+#      in the preamble template or in any generated Odin file: the
+#      orchestrator holds no file tools by design. Any such rule — allow or
+#      ask, any resource — fails, so the empty file-tool surface cannot
+#      silently reappear or widen. Asserted structurally against the
+#      preamble template (the single source of all three generated Odin
+#      files) and against the generated files themselves; no second
+#      hand-synced copy of the array.
+#  12. Memory entry-schema divergence guard — the memory entry schema exists
+#      twice inside skills/memories/brokk-memory-curation/SKILL.md: the
+#      operative frontmatter schema (§ Entry Frontmatter Schema) and the copy
+#      embedded in the README canonical template (§ README.md Canonical
+#      Template) that every project's .yggdrasil-memory/README.md is generated
+#      from. Both homes are structurally required, so the sync between them is
+#      validation-guarded: the skill must hold exactly two ```yaml fenced
+#      blocks (these copies, nothing else), and a missing or extra block, an
+#      unterminated fence, or any difference between the two copies fails. A
+#      schema change still edits two copies; the guard turns a forgotten
+#      second edit into a validation failure instead of silent drift.
 #
 # GUARANTEE: This script is strictly READ-ONLY. It never creates, modifies, or
 # deletes any project file, and performs no git write operations. It only reads
@@ -136,6 +161,58 @@ rel() {
     "$REPO_ROOT"/*) printf '%s' "${1#$REPO_ROOT/}" ;;
     *) printf '%s' "$1" ;;
   esac
+}
+
+# Lowercase $1 — used for the case-insensitive permission-field comparisons
+# in Check 11 (action and effect names; resources stay case-sensitive because
+# glob matching is).
+lower_case() {
+  printf '%s' "$1" | tr '[:upper:]' '[:lower:]'
+}
+
+# Extract the value of permission-rule field $2 (e.g. 'action') from rule
+# line $1. The repo's single-line rule form quotes wildcard and glob values
+# ("*", "yggdrasil/bragi") but not bare identifiers
+# (skill, subagent) — both are accepted. Prints empty when the line does not
+# carry the field in the expected form.
+perm_field() {
+  printf '%s\n' "$1" | sed -n "s/.*$2:[[:space:]]*\"\{0,1\}\([^\",}]*\).*/\1/p"
+}
+
+# ---------------------------------------------------------------------------
+# Fix-hint helpers. Every failure message ends with a hint naming the file to
+# edit and the command to run afterwards, so a contributor who fails any
+# check learns the fix from the failure itself. Two source families:
+#   * generated agent files (agents/*.md) — never edited directly; the
+#     matching generator source is, then the generator is re-run;
+#   * hand-authored sources (skills/, commands/, configs) — edited in place,
+#     then this validator is re-run.
+# ---------------------------------------------------------------------------
+HINT_RERUN='(fix: edit the named file; then re-run: bash scripts/validate.sh)'
+
+# Fix-hint for a failure on a generated agent file.
+#   $1 = 'frontmatter' (the defect sits in the agent's template head) or
+#        'body'       (the defect may sit in any generator source)
+#   $2 = the agent file's basename, e.g. 'odin-interactive.md' or 'mimir.md'
+hint_agent() {
+  local kind="$1" base="$2" src gen
+  case "$base" in
+    odin-*.md)
+      gen='scripts/generate-odin-agents.sh'
+      case "$kind" in
+        frontmatter) src='scripts/odin-generator/preamble.template.md' ;;
+        *)           src='the matching source under scripts/odin-generator/' ;;
+      esac
+      ;;
+    *)
+      gen='scripts/generate-subagents.sh'
+      case "$kind" in
+        frontmatter) src="scripts/subagent-generator/${base%.md}.template.md" ;;
+        *)           src='the matching source under scripts/subagent-generator/' ;;
+      esac
+      ;;
+  esac
+  printf '(fix: edit %s — never agents/%s directly; then run: %s)' "$src" "$base" "$gen"
 }
 
 # ---------------------------------------------------------------------------
@@ -222,30 +299,30 @@ check_frontmatter() {
   for file in "$AGENTS_DIR"/*.md; do
     [ -e "$file" ] || continue
     if ! extract_frontmatter "$file" >/dev/null 2>&1; then
-      fail_msg "$(rel "$file"): malformed frontmatter (missing opening/closing '---')"
+      fail_msg "$(rel "$file"): malformed frontmatter (missing opening/closing '---') $(hint_agent frontmatter "$(basename "$file")")"
       FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
       continue
     fi
     if ! frontmatter_has_key "$file" "description"; then
-      fail_msg "$(rel "$file"): frontmatter missing required key 'description'"
+      fail_msg "$(rel "$file"): frontmatter missing required key 'description' $(hint_agent frontmatter "$(basename "$file")")"
       FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
     fi
     local v1key
     for v1key in name temperature permission tools disable maxSteps top_p; do
       if frontmatter_has_key "$file" "$v1key"; then
-        fail_msg "$(rel "$file"): frontmatter contains deprecated v1 key '$v1key' (v2 reads mixed files as v2-native and silently drops v1 fields)"
+        fail_msg "$(rel "$file"): frontmatter contains deprecated v1 key '$v1key' (v2 reads mixed files as v2-native and silently drops v1 fields) $(hint_agent frontmatter "$(basename "$file")")"
         FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
       fi
     done
     if ! frontmatter_has_key "$file" "permissions"; then
-      fail_msg "$(rel "$file"): frontmatter missing required key 'permissions' (v2 rule array)"
+      fail_msg "$(rel "$file"): frontmatter missing required key 'permissions' (v2 rule array) $(hint_agent frontmatter "$(basename "$file")")"
       FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
     elif ! extract_frontmatter "$file" 2>/dev/null | grep -Eq '^[[:space:]]*-.*action[[:space:]]*:'; then
-      fail_msg "$(rel "$file"): 'permissions' is not a non-empty rule array (no 'action:' rule found)"
+      fail_msg "$(rel "$file"): 'permissions' is not a non-empty rule array (no 'action:' rule found) $(hint_agent frontmatter "$(basename "$file")")"
       FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
     fi
     if ! frontmatter_has_key "$file" "mode"; then
-      fail_msg "$(rel "$file"): frontmatter missing explicit 'mode' (v1 defaulted to 'all'; v2 defaults to 'primary')"
+      fail_msg "$(rel "$file"): frontmatter missing explicit 'mode' (v1 defaulted to 'all'; v2 defaults to 'primary') $(hint_agent frontmatter "$(basename "$file")")"
       FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
     fi
   done
@@ -269,7 +346,7 @@ check_frontmatter() {
             # Namespaced specialist ID — allowed.
             ;;
           *)
-            fail_msg "$(rel "$file"): subagent rule does not reference a namespaced agent ID: $ruleline"
+            fail_msg "$(rel "$file"): subagent rule does not reference a namespaced agent ID: $ruleline $(hint_agent frontmatter "$(basename "$file")")"
             FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
             ;;
         esac
@@ -280,16 +357,16 @@ check_frontmatter() {
   # Skills: require a well-formed block containing `name` and `description`.
   while IFS= read -r -d '' file; do
     if ! extract_frontmatter "$file" >/dev/null 2>&1; then
-      fail_msg "$(rel "$file"): malformed frontmatter (missing opening/closing '---')"
+      fail_msg "$(rel "$file"): malformed frontmatter (missing opening/closing '---') $HINT_RERUN"
       FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
       continue
     fi
     if ! frontmatter_has_key "$file" "name"; then
-      fail_msg "$(rel "$file"): frontmatter missing required key 'name'"
+      fail_msg "$(rel "$file"): frontmatter missing required key 'name' $HINT_RERUN"
       FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
     fi
     if ! frontmatter_has_key "$file" "description"; then
-      fail_msg "$(rel "$file"): frontmatter missing required key 'description'"
+      fail_msg "$(rel "$file"): frontmatter missing required key 'description' $HINT_RERUN"
       FAIL_FRONTMATTER=$((FAIL_FRONTMATTER + 1))
     fi
   done < <(find "$SKILLS_DIR" -name SKILL.md -print0 | sort -z)
@@ -351,10 +428,10 @@ EOF
     fi
 
     if [ -n "$missing" ]; then
-      fail_msg "$(rel "$file"): missing section(s): $missing"
+      fail_msg "$(rel "$file"): missing section(s): $missing $HINT_RERUN"
       FAIL_SECTIONS=$((FAIL_SECTIONS + 1))
     elif [ "$out_of_order" -eq 1 ]; then
-      fail_msg "$(rel "$file"): required sections present but out of order"
+      fail_msg "$(rel "$file"): required sections present but out of order $HINT_RERUN"
       info_msg "    expected order: Purpose, When to Use, Workflow, Quality Criteria, Anti-Patterns"
       info_msg "    found order:    $(printf '%s' "$headers" | tr '\n' '|' | sed 's/|/, /g; s/, $//')"
       FAIL_SECTIONS=$((FAIL_SECTIONS + 1))
@@ -380,10 +457,10 @@ check_slug_match() {
     slug=$(basename "$(dirname "$file")")
     name=$(frontmatter_value "$file" "name")
     if [ -z "$name" ]; then
-      fail_msg "$(rel "$file"): could not read 'name' from frontmatter"
+      fail_msg "$(rel "$file"): could not read 'name' from frontmatter $HINT_RERUN"
       FAIL_SLUG=$((FAIL_SLUG + 1))
     elif [ "$name" != "$slug" ]; then
-      fail_msg "$(rel "$file"): name '$name' != directory slug '$slug'"
+      fail_msg "$(rel "$file"): name '$name' != directory slug '$slug' $HINT_RERUN"
       FAIL_SLUG=$((FAIL_SLUG + 1))
     fi
   done < <(find "$SKILLS_DIR" -name SKILL.md -print0 | sort -z)
@@ -415,7 +492,7 @@ check_agent_freshness() {
 
   # Verify generator exists
   if [ ! -f "$ODIN_GENERATOR" ]; then
-    fail_msg "Odin generator not found: $ODIN_GENERATOR"
+    fail_msg "Odin generator not found: $ODIN_GENERATOR (fix: restore scripts/generate-odin-agents.sh from git — a missing generator is a broken checkout, not a template problem)"
     FAIL_ODIN_FRESHNESS=$((FAIL_ODIN_FRESHNESS + 1))
     return
   fi
@@ -429,7 +506,7 @@ check_agent_freshness() {
   local mode
   for mode in autonomous guided interactive; do
     if ! "$ODIN_GENERATOR" --mode "$mode" --print > "$tmp/odin-$mode.md" 2>/dev/null; then
-      fail_msg "agents/odin-$mode.md: generator failed"
+      fail_msg "agents/odin-$mode.md: generator failed (fix: run scripts/generate-odin-agents.sh directly to see its error, then fix the template or fragment it names; re-run: bash scripts/validate.sh)"
       FAIL_ODIN_FRESHNESS=$((FAIL_ODIN_FRESHNESS + 1))
       continue
     fi
@@ -442,20 +519,20 @@ check_agent_freshness() {
     local generated="$tmp/$f"
 
     if [ ! -f "$committed" ]; then
-      fail_msg "agents/$f: file not found"
+      fail_msg "agents/$f: file not found (fix: restore the file from git, or regenerate with: scripts/generate-odin-agents.sh)"
       FAIL_ODIN_FRESHNESS=$((FAIL_ODIN_FRESHNESS + 1))
       continue
     fi
 
     if ! diff -q "$committed" "$generated" >/dev/null 2>&1; then
-      fail_msg "agents/$f: stale (regenerate with: scripts/generate-odin-agents.sh)"
+      fail_msg "agents/$f: stale $(hint_agent body "$f")"
       FAIL_ODIN_FRESHNESS=$((FAIL_ODIN_FRESHNESS + 1))
     fi
   done
 
   # --- Subagent freshness ---
   if [ ! -f "$SUBAGENT_GENERATOR" ]; then
-    fail_msg "subagent generator not found: $SUBAGENT_GENERATOR"
+    fail_msg "subagent generator not found: $SUBAGENT_GENERATOR (fix: restore scripts/generate-subagents.sh from git — a missing generator is a broken checkout, not a template problem)"
     FAIL_ODIN_FRESHNESS=$((FAIL_ODIN_FRESHNESS + 1))
   else
     local subagent
@@ -465,19 +542,19 @@ check_agent_freshness() {
       local generated="$tmp/$f"
 
       if ! "$SUBAGENT_GENERATOR" --agent "$subagent" --print > "$generated" 2>/dev/null; then
-        fail_msg "agents/$f: subagent generator failed"
+        fail_msg "agents/$f: subagent generator failed (fix: run scripts/generate-subagents.sh directly to see its error, then fix the template or fragment it names; re-run: bash scripts/validate.sh)"
         FAIL_ODIN_FRESHNESS=$((FAIL_ODIN_FRESHNESS + 1))
         continue
       fi
 
       if [ ! -f "$committed" ]; then
-        fail_msg "agents/$f: file not found"
+        fail_msg "agents/$f: file not found (fix: restore the file from git, or regenerate with: scripts/generate-subagents.sh)"
         FAIL_ODIN_FRESHNESS=$((FAIL_ODIN_FRESHNESS + 1))
         continue
       fi
 
       if ! diff -q "$committed" "$generated" >/dev/null 2>&1; then
-        fail_msg "agents/$f: stale (regenerate with: scripts/generate-subagents.sh)"
+        fail_msg "agents/$f: stale $(hint_agent body "$f")"
         FAIL_ODIN_FRESHNESS=$((FAIL_ODIN_FRESHNESS + 1))
       fi
     done
@@ -512,12 +589,16 @@ ALL_AGENT_NAMES='odin mimir brokk heimdall kvasir bragi'
 
 # Scan one file owned by agent $2 for references to any other agent name.
 scan_isolation() {
-  local file="$1" agent="$2" other hit
+  local file="$1" agent="$2" other hit hint
+  case "$file" in
+    "$AGENTS_DIR"/*.md) hint=$(hint_agent body "$(basename "$file")") ;;
+    *) hint="$HINT_RERUN" ;;
+  esac
   for other in $ALL_AGENT_NAMES; do
     [ "$other" = "$agent" ] && continue
     while IFS= read -r hit; do
       [ -n "$hit" ] || continue
-      fail_msg "$(rel "$file"): line ${hit%%:*}: references other agent '$other'"
+      fail_msg "$(rel "$file"): line ${hit%%:*}: references other agent '$other' $hint"
       FAIL_ISOLATION=$((FAIL_ISOLATION + 1))
     done <<EOF
 $(grep -iwn "$other" "$file" 2>/dev/null || true)
@@ -579,7 +660,7 @@ check_capabilities() {
       # Check for agent names (case-insensitive, whole-word) in the description.
       for agent in odin mimir brokk heimdall kvasir bragi; do
         if echo "$line" | grep -iqw "$agent"; then
-          fail_msg "$(rel "$skill_file"): description contains agent name '$agent' (must be agent-neutral)"
+          fail_msg "$(rel "$skill_file"): description contains agent name '$agent' (must be agent-neutral) $HINT_RERUN"
           name_leaks=$((name_leaks + 1))
         fi
       done
@@ -600,7 +681,7 @@ check_capabilities() {
     # Look for "  - name:" entries (the start of a custom capability list item).
     if grep -q "^  - name:" "$custom_caps_file"; then
       fail_msg "$(rel "$custom_caps_file"): repo scaffold must remain empty (no custom entries)"
-      fail_msg "  Custom tool grants belong in the installed copy: \$CONFIG_BASE/yggdrasil/custom-capabilities.yaml"
+      fail_msg "  Custom tool grants belong in the installed copy: \$CONFIG_BASE/yggdrasil/custom-capabilities.yaml (fix: remove the custom entries from the named file; then re-run: bash scripts/validate.sh)"
       FAIL_CAPABILITIES=$((FAIL_CAPABILITIES + 1))
     fi
   fi
@@ -615,7 +696,7 @@ check_capabilities() {
   shared_skills_count=$(find "$SKILLS_DIR/shared" -name "SKILL.md" 2>/dev/null | wc -l || true)
   if [ "$shared_skills_count" -gt 0 ]; then
     fail_msg "$(rel "$SKILLS_DIR/shared"): must remain empty (no generated skills in repo)"
-    fail_msg "  Generated files like capability-inventory belong in the installed copy: \$CONFIG_BASE/skills/yggdrasil/shared/"
+    fail_msg "  Generated files like capability-inventory belong in the installed copy: \$CONFIG_BASE/skills/yggdrasil/shared/ (fix: delete the generated files from the named directory; then re-run: bash scripts/validate.sh)"
     FAIL_CAPABILITIES=$((FAIL_CAPABILITIES + 1))
   fi
   
@@ -627,7 +708,7 @@ check_capabilities() {
 }
 
 # ---------------------------------------------------------------------------
-# CHECK 7 — Odin agent invariant markers.
+# CHECK 7 — Invariant markers, verdict-block grammar, forbidden grammar.
 #
 # Verifies that a curated list of distinctive, fixed strings (invariant markers)
 # appear in agents/odin-autonomous.md (the other two Odin files are covered
@@ -636,20 +717,30 @@ check_capabilities() {
 # byte-identical to the source template, so a missing marker indicates the
 # template's rule wording changed without a corresponding marker-list update.
 #
-# The check also verifies the inverse: the quotable one-line internal-verdict
-# grammars (Deliverable/Kvasir/workflow-check formats) were removed from the
-# doctrine because they leaked into user-visible output as copyable templates
-# (ADR-0025). Those literals must stay absent from the Odin generator sources,
-# the generated agents, and every skill file; this script is their only
-# legitimate holder.
+# The check also pins the fenced `yggdrasil-verdict` block grammar in the
+# Heimdall workflow template — the block's single definition site (ADR-0004):
+# every Heimdall review report opens with exactly one such block, holding one
+# `Verdict:` line and one `Output:` line per reviewed output. Odin's doctrine
+# names the fence tag and states the handling rules without restating the
+# grammar; the markers above pin that reference in odin-autonomous.md.
+#
+# Finally, the check verifies the inverse: the quotable one-line
+# internal-verdict grammars (Deliverable/Kvasir/workflow-check formats) were
+# removed from the doctrine because they leaked into user-visible output as
+# copyable templates (ADR-0025 — a decision record since removed with
+# docs/architecture/; rationale restated here).
+# Those literals live only in scripts/forbidden-grammar.list, their single
+# source, and are read here at run time (ADR-0005): a source edit reflects
+# on the next validation run with no second hand-edit, and a missing,
+# unreadable, or empty source file is itself a validation failure.
 # ---------------------------------------------------------------------------
 check_parity_markers() {
-  heading "Check 7: Odin agent invariant markers"
+  heading "Check 7: Invariant markers (Odin doctrine, verdict block, forbidden grammar)"
 
   local odin_file="$AGENTS_DIR/odin-autonomous.md"
   
   if [ ! -f "$odin_file" ]; then
-    fail_msg "odin-autonomous.md not found: $odin_file"
+    fail_msg "odin-autonomous.md not found: $odin_file (fix: restore agents/odin-autonomous.md from git, or regenerate with: scripts/generate-odin-agents.sh)"
     FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
     return
   fi
@@ -674,71 +765,366 @@ check_parity_markers() {
     "fresh Heimdall session"
     # Role Discipline — lexical verdict-syntax guardrail
     "never contain internal verdict syntax"
+    #
+    # AC-55: Given doctrine that gates every dispatch (execution protocol,
+    # Deliverable Determination, the Kvasir Consultation Check, verdict
+    # handling, the Communication Policy), when slimming lands, then that
+    # doctrine remains in the always-loaded prompt body — none of it is
+    # moved to on-demand loading.
+    # Criterion text restated verbatim from the modernization task's
+    # requirements document (a gitignored task Workfile, not checked into
+    # this repo); US tags dropped. AC-58/AC-59 were defined but never
+    # referenced and are therefore omitted.
+    # Deliverable Determination — stay-list guard (AC-55): the internal
+    # determination forcing function gates every task start; it stays in the
+    # always-loaded body and must not become the slimming paydown source
+    "forcing function, never surfaced"
+    # Kvasir Consultation Check — stay-list guard (AC-55): consultation is
+    # the default, the skip the exception — always-loaded dispatch-gating
+    # doctrine
+    "Consultation is the default"
     # Workflows — compact trigger table + skill-first load rule
     "Explicit language → invoke"
     "would split into two or more work packages"
     "load the workflow's skill before planning or dispatching anything"
+    # Execution — stay-list guard (AC-55): the execution protocol's
+    # dependency-order discipline and its no-assumed-outcome hard rule gate
+    # every dispatch; always-loaded
+    "never assume an outcome"
     # Review Mechanics — mandatory producer review, self-review ban,
     # baseline pinning, verdict grammar
     "receives a dedicated Heimdall review"
     "never itself re-reviewed"
     "Pin the review baseline"
     "PASS-WITH-NOTES"
+    # Review Mechanics — verdict-block handling (ADR-0004): Odin's doctrine
+    # names the fence tag (the grammar itself lives only in the Heimdall
+    # workflow template — see the verdict-block pins below), re-tasks a
+    # missing or malformed block instead of inferring a verdict from
+    # surrounding prose, and format compliance never overrides BLOCKED
+    # semantics
+    "yggdrasil-verdict"
+    "missing or malformed"
+    "never inferred"
+    "format compliance never overrides"
     # Final Review Gate — delivery hard rule, ground-truth verification,
     # leak-detection criterion
     "No Deliverable reaches the user without passing"
     "verify claims against verifiable ground truth"
     "no leaked internal-verdict syntax"
-    # Failed Review Classification — disputed-findings hard rule,
-    # baseline-error doctrine
-    "no bypassing specialist review"
-    "Baseline error"
+    # Failed Review Classification — its two markers (the disputed-findings
+    # hard rule and the baseline-error doctrine) relocated with the doctrine
+    # to skills/orchestration/odin-failed-review-classification/SKILL.md
+    # (ADR-0007, decision D-2): enforced below against the skill file that
+    # now holds them, and enforced absent from the always-loaded Odin body.
     # Communication Policy — no silent degradation
     "undocumented abandonment"
+    # Orchestration State — the pre-existing Workfile no-read rule: the
+    # content half of the state/content split, pinned so the split cannot
+    # erode it
+    "You never read Workfile files"
+    # Orchestration State — the in-context-state section: title, the
+    # never-persisted rule, plan-node vocabulary, the no-mandated-format
+    # rule, and the capability-enforced role boundaries
+    "## Orchestration State"
+    "orchestration state"
+    "never persisted as a file"
+    "one entry per planned node"
+    "review-gate node"
+    "no schema, no fixed sections"
+    "enforced by capability, not instruction"
+    # Orchestration State — the dispatch-boundary status recap: the
+    # practice that keeps in-context state and the execution transcript
+    # aligned without any state record
+    "dispatch-boundary status recap"
+    "drift self-check"
+    # Orchestration State — resumption after interruption: no persisted
+    # state to trust, re-derivation from Workfiles and the target project,
+    # the unverified-until-corroborated rule, completed-but-unconsumed
+    # corroboration under the batching cap, and the lost-task_id fallback
+    # as the standard path
+    "no persisted state to trust"
+    "Re-derive state from the Yggdrasil Workspace Workfiles"
+    "unverified until corroborated"
+    "completed-but-unconsumed"
+    "in proportion to what the dependent Subtask is about to consume"
+    'lost-`task_id` fallback'
+    # Final Review Gate — the completion assertion plus its explicit
+    # evidence trail, verified against actual outputs rather than trusted
+    "every node closed, every gate passed"
+    "evidence trail"
+    "rather than trusting the assertion"
+    #
+    # AC-43: Given a Subtask brief that authorizes reading a peer
+    # Workfile, when the authorization is written, then it names the exact
+    # Workfile path, the review that passed it, and its verdict.
+    # AC-44: Given a brief with sanctioned inputs, when the dispatched
+    # specialist reads files in the task directory, then only the
+    # sanctioned Workfiles are permitted inputs — every other file there
+    # remains off-limits.
+    # AC-45: Given the brief-authoring doctrine, when Odin considers
+    # sanctioning a Workfile whose review has not passed or whose verdict
+    # is not yet recorded, then that Workfile cannot be named as an input.
+    # AC-46: Given the shipped prompts and skills after the change, when
+    # name-isolation validation runs, then it still fails on any subagent
+    # prompt or skill naming another agent — consumption contracts
+    # introduce no agent names anywhere.
+    # AC-47: Given the shipped templates, when the sanctioned-inputs
+    # doctrine is removed from the Odin template, then validation fails.
+    # AC-48: Given multiple homogeneous Brokk Subtask outputs, when Odin
+    # plans their reviews, then one batched Heimdall review may cover them
+    # with one sub-verdict per output, capped at 3 outputs per review
+    # session.
+    # AC-49: Given Brokk outputs that are not homogeneous, when Odin plans
+    # their reviews, then each output receives a dedicated review —
+    # batching does not apply.
+    # AC-50: Given the written criteria for the doubled-dispatch shape
+    # (one Heimdall dispatch serving as both Subtask Review and Final
+    # Review Gate), when a task's shape matches the criteria, then Odin
+    # applies the shape.
+    # AC-51: Given a task whose shape does not match the doubled-dispatch
+    # criteria, when Odin plans the reviews, then the Subtask Review and
+    # the Final Review Gate remain separate dispatches.
+    # AC-52: Given any completed Orchestration Task after the change, when
+    # the Deliverable is assembled, then it still passes the Final Review
+    # Gate before reaching the user — no batching or exemption shape
+    # removes the gate.
+    # Criterion text restated verbatim from the modernization task's
+    # requirements document (a gitignored task Workfile, not checked into
+    # this repo); US tags dropped. AC-58/AC-59 were defined but never
+    # referenced and are therefore omitted.
+    # Sanctioned inputs — the brief-clause consumption contract (ADR-0006):
+    # a nameless clause (no agent names — Check 5 holds that line, AC-46)
+    # naming exactly the permitted peer Workfiles, each with its review-gate
+    # node and its passing verdict; only Workfiles whose passing review is
+    # evidenced by Heimdall's review output may be named, and every other
+    # file in the task directory stays off-limits (AC-43, AC-44, AC-45, AC-47)
+    "Sanctioned inputs"
+    "read exactly these Workfiles"
+    'review gate `<node id>`, verdict'
+    "off-limits"
+    "authoritative source"
+    # Review batching — the batchable class extends to homogeneous Brokk
+    # sessions under the codified cap of 3 outputs per review session, one
+    # sub-verdict per output; heterogeneous outputs are never batched
+    # (AC-48, AC-49)
+    "homogeneous Brokk"
+    "one sub-verdict per output"
+    "capped at 3"
+    "never batched"
+    # Doubled-dispatch shape — the written criteria: exactly one
+    # implementation Subtask whose output is the entire Deliverable, with
+    # no assembly step; every other shape keeps the two dispatches separate,
+    # and no Deliverable ever bypasses the gate (AC-50, AC-51, AC-52)
+    "serves as both Subtask Review and Final Review Gate"
+    "no assembly step"
+    "two dispatches separate"
+    "bypasses the gate"
   )
 
   local marker
   for marker in "${markers[@]}"; do
     # Check odin-autonomous.md (case-insensitive, fixed-string match)
     if ! grep -iF "$marker" "$odin_file" >/dev/null 2>&1; then
-      fail_msg "odin-autonomous.md: missing invariant marker: '$marker'"
+      fail_msg "odin-autonomous.md: missing invariant marker: '$marker' (fix: restore the marked doctrine in scripts/odin-generator/ — most markers live in shared-body.template.md; then run: scripts/generate-odin-agents.sh. A deliberate rewording must update the marker list in scripts/validate.sh in the same commit)"
       FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
     fi
   done
 
-  # Forbidden verdict-grammar markers: the removed internal-verdict format
-  # strings. Each must be absent (case-insensitive fixed-string match) from
-  # the Odin generator sources, the generated agents, and every skill file.
-  # Any hit means a quotable verdict grammar crept back into the doctrine.
-  local forbidden_markers=(
-    "Deliverable: response="
-    "substantive Subtasks="
-    "Deliberation check:"
-    "Research check:"
-    "Architecture check:"
-    "TDD check:"
-    "Engineering check:"
-  )
+  #
+  # AC-53: Given the total byte size of the eight generated agent files at
+  # the commit where the feature branch starts (baseline value recorded in
+  # the task workspace at branch point), when the same total is measured
+  # at the branch tip, then it is strictly smaller.
+  # AC-54: Given the mode-independent doctrine common to all three
+  # generated Odin files (267 lines per file today —
+  # agents/odin-interactive.md, read 2026-12-02), when the always-loaded
+  # common portion is measured at the branch tip against the same
+  # measurement at branch point, then it is strictly smaller.
+  # AC-56: Given doctrine relocated out of the always-loaded body, when a
+  # session needs it at the moment of use, then the session can load it on
+  # demand and the behavior it governs is unchanged.
+  # AC-57: Given doctrine that is currently restated across multiple
+  # shipped locations (prompts, skills, validator markers — e.g. review
+  # rules, per research §8.2), when the change lands, then each targeted
+  # restatement is single-sourced or divergence-guarded — none remains
+  # hand-synced in two places.
+  # AC-60: Given the ten validation checks that exist today, when the
+  # change lands, then all still run and pass — none is removed; the
+  # suite may only extend. Every doctrine invariant added by this work
+  # (ledger, verdict block, sanctioned inputs) carries a validator marker,
+  # and no existing invariant loses marker coverage. Markers may relocate
+  # with their doctrine when it moves to on-demand loading (decided
+  # 2026-12-02): the marker count may change, but no invariant's
+  # validator coverage drops.
+  # Criterion text restated verbatim from the modernization task's
+  # requirements document (a gitignored task Workfile, not checked into
+  # this repo); US tags dropped. AC-58/AC-59 were defined but never
+  # referenced and are therefore omitted.
+  # Relocated-doctrine skill pins (ADR-0007, decision D-2): Orchestration
+  # Patterns, Session Reuse, and Failed Review Classification move out of
+  # the always-loaded shared body into on-demand skills under the new
+  # mandatory skills/orchestration/ directory, each named by a one-line
+  # load trigger in the body at its moment of use. The doctrine's invariant
+  # markers relocate with it — the marker count may change, but no
+  # invariant's validator coverage drops (AC-56, AC-60). Enforced:
+  #   (a) each relocated skill file exists;
+  #   (b) each carries its relocated hard-rule marker (case-insensitive,
+  #       fixed-string, against the skill file that now holds it);
+  #   (c) the always-loaded body names each skill (the load trigger —
+  #       reachable on demand, AC-56);
+  #   (d) the relocated doctrine is gone from the always-loaded Odin
+  #       surface — a surviving copy would be a hand-synced restatement
+  #       (AC-57) and would pay nothing back (AC-53/AC-54); the body keeps
+  #       only the load trigger.
+  local orchestration_dir="$SKILLS_DIR/orchestration"
+  local relocation_slugs='odin-orchestration-patterns odin-session-reuse odin-failed-review-classification'
+  local reloc_slug reloc_skill_file
+  for reloc_slug in $relocation_slugs; do
+    reloc_skill_file="$orchestration_dir/$reloc_slug/SKILL.md"
+    if [ ! -f "$reloc_skill_file" ]; then
+      fail_msg "$(rel "$reloc_skill_file"): relocated-doctrine skill not found — '$reloc_slug' must exist under skills/orchestration/ and carry the doctrine relocated from scripts/odin-generator/shared-body.template.md (fix: restore the file from git, or author it per ADR-0007; then re-run: bash scripts/validate.sh)"
+      FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
+    fi
+  done
 
-  local scan_file
-  for scan_file in \
+  local relocated_pins=(
+    "odin-orchestration-patterns|never discover them at dispatch"
+    "odin-session-reuse|never guess at a session identity"
+    "odin-failed-review-classification|no bypassing specialist review"
+    "odin-failed-review-classification|Baseline error"
+  )
+  local reloc_pin reloc_marker
+  for reloc_pin in "${relocated_pins[@]}"; do
+    reloc_slug="${reloc_pin%%|*}"
+    reloc_marker="${reloc_pin#*|}"
+    reloc_skill_file="$orchestration_dir/$reloc_slug/SKILL.md"
+    [ -f "$reloc_skill_file" ] || continue
+    if ! grep -iF "$reloc_marker" "$reloc_skill_file" >/dev/null 2>&1; then
+      fail_msg "$(rel "$reloc_skill_file"): missing relocated invariant marker: '$reloc_marker' (fix: restore the marked doctrine in this skill file — it relocated here from scripts/odin-generator/shared-body.template.md per ADR-0007, decision D-2; then re-run: bash scripts/validate.sh)"
+      FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
+    fi
+  done
+
+  for reloc_slug in $relocation_slugs; do
+    if ! grep -iF "$reloc_slug" "$odin_file" >/dev/null 2>&1; then
+      fail_msg "odin-autonomous.md: missing load trigger for relocated doctrine skill '$reloc_slug' — the always-loaded body must name the skill in a one-line trigger at its moment of use (fix: add the trigger line in scripts/odin-generator/shared-body.template.md; then run: scripts/generate-odin-agents.sh)"
+      FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
+    fi
+  done
+
+  local absence_markers=(
+    "never discover them at dispatch"
+    "never guess at a session identity"
+    "no bypassing specialist review"
+    "Baseline error"
+  )
+  local absence_file
+  for absence_file in \
     "$SCRIPT_DIR/odin-generator/shared-body.template.md" \
-    "$SCRIPT_DIR/odin-generator/preamble.template.md" \
-    "$SCRIPT_DIR"/odin-generator/communication-policy-*.fragment.md \
-    "$AGENTS_DIR"/odin-*.md \
-    "$SKILLS_DIR"/*/*/SKILL.md
+    "$AGENTS_DIR"/odin-*.md
   do
-    [ -f "$scan_file" ] || continue
-    for marker in "${forbidden_markers[@]}"; do
-      if grep -iF "$marker" "$scan_file" >/dev/null 2>&1; then
-        fail_msg "$(rel "$scan_file"): forbidden verdict-grammar marker present: '$marker'"
+    [ -f "$absence_file" ] || continue
+    for reloc_marker in "${absence_markers[@]}"; do
+      if grep -iF "$reloc_marker" "$absence_file" >/dev/null 2>&1; then
+        fail_msg "$(rel "$absence_file"): relocated-doctrine marker still present in the always-loaded body: '$reloc_marker' (fix: the doctrine relocated to skills/orchestration/ per ADR-0007 — keep only the one-line load trigger here; edit scripts/odin-generator/shared-body.template.md, then run: scripts/generate-odin-agents.sh)"
         FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
       fi
     done
   done
 
+  # Verdict-block grammar pins (ADR-0004): every Heimdall review report opens
+  # with exactly one fenced `yggdrasil-verdict` block — one `Verdict:` line
+  # (the conjunction for a multi-output review) and one `Output:` line per
+  # reviewed output. The grammar is defined once, here in the Heimdall
+  # workflow template; Odin's doctrine names the fence tag and states the
+  # handling rules without restating the grammar (the markers above pin that
+  # reference). These pins hold the template to the grammar's fixed lines so
+  # the block cannot silently lose its shape.
+  local verdict_template="$SCRIPT_DIR/subagent-generator/heimdall.workflow.template.md"
+  if [ ! -f "$verdict_template" ]; then
+    fail_msg "$(rel "$verdict_template"): Heimdall workflow template not found (fix: broken checkout — restore the file from git; no template edit applies)"
+    FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
+  else
+    local verdict_pins=(
+      '```yggdrasil-verdict'
+      'Verdict: PASS | PASS-WITH-NOTES | BLOCKED'
+      'Output: <output name or path> — PASS | PASS-WITH-NOTES | BLOCKED'
+    )
+    local pin
+    for pin in "${verdict_pins[@]}"; do
+      if ! grep -iF "$pin" "$verdict_template" >/dev/null 2>&1; then
+        fail_msg "$(rel "$verdict_template"): missing verdict-block grammar line: '$pin' (fix: restore the fenced yggdrasil-verdict block grammar in scripts/subagent-generator/heimdall.workflow.template.md — its single definition site; then run: scripts/generate-subagents.sh)"
+        FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
+      fi
+    done
+  fi
+
+  # Forbidden internal-verdict grammar (ADR-0005): the quotable one-line
+  # internal-verdict grammars were removed from the doctrine because they
+  # leaked into user-visible output as copyable templates (ADR-0025 —
+  # a decision record since removed with docs/architecture/; rationale
+  # restated here). The literals live
+  # only in scripts/forbidden-grammar.list, their single source, and are
+  # read here at run time: a source edit reflects on the next validation
+  # run with no second hand-edit, and a missing, unreadable, or empty
+  # source file is itself a validation failure — the leak police can never
+  # silently run without its list.
+  local forbidden_file="$SCRIPT_DIR/forbidden-grammar.list"
+  local forbidden_markers=()
+  local list_failed=0
+  if [ ! -f "$forbidden_file" ]; then
+    fail_msg "$(rel "$forbidden_file"): forbidden-grammar source file not found (fix: broken checkout — restore the file from git; it is the single source this check reads at run time; no template edit applies)"
+    FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
+    list_failed=1
+  elif [ ! -r "$forbidden_file" ]; then
+    fail_msg "$(rel "$forbidden_file"): forbidden-grammar source file is not readable (fix: restore read permission on the named file; then re-run: bash scripts/validate.sh)"
+    FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
+    list_failed=1
+  else
+    local fline
+    while IFS= read -r fline || [ -n "$fline" ]; do
+      case "$fline" in
+        ''|'#'*) continue ;;
+        *) forbidden_markers+=("$fline") ;;
+      esac
+    done < "$forbidden_file"
+    if [ "${#forbidden_markers[@]}" -eq 0 ]; then
+      fail_msg "$(rel "$forbidden_file"): forbidden-grammar source file holds no literals (empty or comments only) (fix: restore the literals from git; then re-run: bash scripts/validate.sh)"
+      FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
+      list_failed=1
+    fi
+  fi
+
+  if [ "$list_failed" -eq 0 ]; then
+    # Each literal must be absent (case-insensitive fixed-string match) from
+    # the Odin generator sources, the generated agents, and every skill file.
+    # Any hit means a quotable verdict grammar crept back into the doctrine.
+    local scan_file hint
+    for scan_file in \
+      "$SCRIPT_DIR/odin-generator/shared-body.template.md" \
+      "$SCRIPT_DIR/odin-generator/preamble.template.md" \
+      "$SCRIPT_DIR"/odin-generator/communication-policy-*.fragment.md \
+      "$AGENTS_DIR"/odin-*.md \
+      "$SKILLS_DIR"/*/*/SKILL.md
+    do
+      [ -f "$scan_file" ] || continue
+      case "$scan_file" in
+        "$AGENTS_DIR"/odin-*.md) hint=$(hint_agent body "$(basename "$scan_file")") ;;
+        "$SCRIPT_DIR"/odin-generator/*) hint='(fix: remove the verdict grammar from this template; then run: scripts/generate-odin-agents.sh)' ;;
+        *) hint="$HINT_RERUN" ;;
+      esac
+      for marker in "${forbidden_markers[@]}"; do
+        if grep -iF "$marker" "$scan_file" >/dev/null 2>&1; then
+          fail_msg "$(rel "$scan_file"): forbidden verdict-grammar marker present: '$marker' $hint"
+          FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
+        fi
+      done
+    done
+  fi
+
   if [ "$FAIL_PARITY_MARKERS" -eq 0 ]; then
-    pass_msg "all ${#markers[@]} invariant markers present in odin-autonomous.md; no forbidden verdict-grammar markers in template, agents, or skills"
+    pass_msg "all ${#markers[@]} invariant markers present in odin-autonomous.md; relocated-doctrine markers enforced against skills/orchestration/ with load triggers in the body and no restatement left in it; verdict-block grammar pinned in the Heimdall workflow template; ${#forbidden_markers[@]} forbidden-grammar literals (read from scripts/forbidden-grammar.list) absent from template, agents, and skills"
   else
     info_msg "${C_RED}${FAIL_PARITY_MARKERS} invariant marker failure(s)${C_RESET}"
   fi
@@ -774,12 +1160,12 @@ check_commands() {
   while IFS= read -r -d '' file; do
     # Check frontmatter parses and has required fields.
     if ! extract_frontmatter "$file" >/dev/null 2>&1; then
-      fail_msg "$(rel "$file"): malformed frontmatter (missing opening/closing '---')"
+      fail_msg "$(rel "$file"): malformed frontmatter (missing opening/closing '---') $HINT_RERUN"
       FAIL_COMMANDS=$((FAIL_COMMANDS + 1))
       continue
     fi
     if ! frontmatter_has_key "$file" "description"; then
-      fail_msg "$(rel "$file"): frontmatter missing required key 'description'"
+      fail_msg "$(rel "$file"): frontmatter missing required key 'description' $HINT_RERUN"
       FAIL_COMMANDS=$((FAIL_COMMANDS + 1))
     fi
 
@@ -788,11 +1174,11 @@ check_commands() {
     if frontmatter_has_key "$file" "agent"; then
       agent=$(frontmatter_value "$file" "agent")
       if [ "$agent" != "yggdrasil/odin-interactive" ]; then
-        fail_msg "$(rel "$file"): agent field '$agent' must be exactly 'yggdrasil/odin-interactive' (the v2 path-derived agent ID)"
+        fail_msg "$(rel "$file"): agent field '$agent' must be exactly 'yggdrasil/odin-interactive' (the v2 path-derived agent ID) $HINT_RERUN"
         FAIL_COMMANDS=$((FAIL_COMMANDS + 1))
       fi
     else
-      fail_msg "$(rel "$file"): frontmatter missing required key 'agent' (must be 'yggdrasil/odin-interactive')"
+      fail_msg "$(rel "$file"): frontmatter missing required key 'agent' (must be 'yggdrasil/odin-interactive') $HINT_RERUN"
       FAIL_COMMANDS=$((FAIL_COMMANDS + 1))
     fi
 
@@ -800,17 +1186,17 @@ check_commands() {
     if frontmatter_has_key "$file" "subagent"; then
       subagent=$(frontmatter_value "$file" "subagent")
       if [ "$subagent" != "false" ]; then
-        fail_msg "$(rel "$file"): subagent field must be 'false' (got '$subagent')"
+        fail_msg "$(rel "$file"): subagent field must be 'false' (got '$subagent') $HINT_RERUN"
         FAIL_COMMANDS=$((FAIL_COMMANDS + 1))
       fi
     else
-      fail_msg "$(rel "$file"): frontmatter missing required key 'subagent' (must be 'false')"
+      fail_msg "$(rel "$file"): frontmatter missing required key 'subagent' (must be 'false') $HINT_RERUN"
       FAIL_COMMANDS=$((FAIL_COMMANDS + 1))
     fi
 
     # Forbid the deprecated v1 `subtask` key (clean cutover).
     if frontmatter_has_key "$file" "subtask"; then
-      fail_msg "$(rel "$file"): frontmatter contains deprecated v1 key 'subtask' (use 'subagent')"
+      fail_msg "$(rel "$file"): frontmatter contains deprecated v1 key 'subtask' (use 'subagent') $HINT_RERUN"
       FAIL_COMMANDS=$((FAIL_COMMANDS + 1))
     fi
 
@@ -827,7 +1213,7 @@ check_commands() {
     body=$(printf '%s\n' "$body" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
     
     if [ -z "$body" ]; then
-      fail_msg "$(rel "$file"): template body is empty (must contain instructions)"
+      fail_msg "$(rel "$file"): template body is empty (must contain instructions) $HINT_RERUN"
       FAIL_COMMANDS=$((FAIL_COMMANDS + 1))
     fi
   done < <(find "$COMMANDS_DIR" -name "*.md" -print0 2>/dev/null | sort -z)
@@ -870,7 +1256,7 @@ FAIL_MANDATORY_ISOLATION=0
 # The mandatory feature directories — mirrors MANDATORY_SKILL_DIRS in setup.sh.
 # Keep the two in sync. Every other skills/*/ root is optional: an agent bundle
 # (skills/<agent>/) the user may decline, or the shared/ scaffold.
-MANDATORY_SKILL_DIRS='research memories deliberation engineering architecture tdd'
+MANDATORY_SKILL_DIRS='research memories deliberation engineering architecture tdd orchestration'
 
 # Is $1 the name of a mandatory feature directory?
 is_mandatory_skill_dir() {
@@ -952,7 +1338,7 @@ EOF
       pattern='(^|[^A-Za-z0-9_-])'"$slug"'([^A-Za-z0-9_-]|$)'
       while IFS= read -r hit; do
         [ -n "$hit" ] || continue
-        fail_msg "$(rel "$file"): line ${hit%%:*}: references optional skill '$slug'"
+        fail_msg "$(rel "$file"): line ${hit%%:*}: references optional skill '$slug' $HINT_RERUN"
         FAIL_MANDATORY_ISOLATION=$((FAIL_MANDATORY_ISOLATION + 1))
       done <<EOF
 $(grep -nE "$pattern" "$file" 2>/dev/null || true)
@@ -988,7 +1374,7 @@ check_skills_license() {
 
   local file
   while IFS= read -r -d '' file; do
-    fail_msg "$(rel "$file"): license texts under skills/ are installed wholesale by setup.sh; move it to LICENSES/"
+    fail_msg "$(rel "$file"): license texts under skills/ are installed wholesale by setup.sh; move it to LICENSES/ (fix: move the file to LICENSES/ at the repo root — setup.sh never copies that directory; then re-run: bash scripts/validate.sh)"
     FAIL_SKILLS_LICENSE=$((FAIL_SKILLS_LICENSE + 1))
   done < <(find "$SKILLS_DIR" -iname 'LICENSE*' -print0 | sort -z)
 
@@ -996,6 +1382,184 @@ check_skills_license() {
     pass_msg "no LICENSE* entry anywhere under skills/"
   else
     info_msg "${C_RED}${FAIL_SKILLS_LICENSE} license-placement violation(s)${C_RESET}"
+  fi
+}
+
+# ---------------------------------------------------------------------------
+# CHECK 11 — Odin permission property (no file tools).
+#
+# Odin's permission array is deny-all-first with no file-action exceptions:
+# the orchestrator holds no file tools by design — its role boundaries
+# (never reading Workfiles, never reading artifacts, acting only on
+# executive summaries) are enforced by capability, not instruction. No
+# read/edit/glob/grep/write rule — on any resource, with effect allow or
+# ask — may appear in the preamble template or in any generated Odin
+# file; the four deleted filename-scoped read/edit grants are the
+# regression this guards against, and an ask rule opens a user-mediated
+# pathway deny-all would otherwise refuse, so it widens the boundary too.
+# The check fails when:
+#   (a) the deny-all first rule is missing or not first in the preamble
+#       template,
+#   (b) any file-action rule with effect allow or ask appears in the
+#       preamble template or in any generated agents/odin-*.md file.
+# The property is asserted structurally against the preamble template — the
+# single source of all three generated Odin files — and against the
+# generated files themselves (held byte-identical to the template by
+# Check 4, so a divergence on either side is caught); no second hand-synced
+# copy of the array exists.
+# ---------------------------------------------------------------------------
+FAIL_ODIN_PERMISSIONS=0
+
+check_odin_permissions() {
+  heading "Check 11: Odin permission property (no file tools)"
+
+  local preamble="$SCRIPT_DIR/odin-generator/preamble.template.md"
+  local hint
+  hint=$(hint_agent frontmatter odin-autonomous.md)
+
+  if [ ! -f "$preamble" ]; then
+    fail_msg "scripts/odin-generator/preamble.template.md: not found (fix: restore the template from git — a missing template is a broken checkout; then run: scripts/generate-odin-agents.sh)"
+    FAIL_ODIN_PERMISSIONS=$((FAIL_ODIN_PERMISSIONS + 1))
+    return
+  fi
+
+  # The permissions block's rule lines, in array order.
+  local rules
+  rules=$(extract_frontmatter "$preamble" 2>/dev/null | awk '
+    /^permissions:/ { inperm = 1; next }
+    inperm && /^[^[:space:]]/ { inperm = 0 }
+    inperm && /^[[:space:]]*-/ { print }
+  ' || true)
+
+  if [ -z "$rules" ]; then
+    fail_msg "scripts/odin-generator/preamble.template.md: permissions block not found or has no rule lines $hint"
+    FAIL_ODIN_PERMISSIONS=$((FAIL_ODIN_PERMISSIONS + 1))
+    return
+  fi
+
+  # (a) The first rule must be the deny-all rule.
+  local first first_action first_resource first_effect
+  first=$(printf '%s\n' "$rules" | sed -n '1p')
+  first_action=$(perm_field "$first" action)
+  first_resource=$(perm_field "$first" resource)
+  first_effect=$(perm_field "$first" effect)
+  if [ "$first_action" != "*" ] || [ "$first_resource" != "*" ] || [ "$(lower_case "$first_effect")" != "deny" ]; then
+    fail_msg "scripts/odin-generator/preamble.template.md: first permissions rule must be the deny-all rule (got: $first) $hint"
+    FAIL_ODIN_PERMISSIONS=$((FAIL_ODIN_PERMISSIONS + 1))
+  fi
+
+  # (b): walk every rule of the preamble template and of each generated
+  # Odin file. No file-action rule may carry a non-deny effect — any
+  # allow or ask re-opens a file-access pathway (the four deleted
+  # workspace-glob read/edit grants are the regression this guards
+  # against); a deny can only narrow and is always accepted.
+  local scan_file file_rules line action resource effect
+  for scan_file in "$preamble" "$AGENTS_DIR"/odin-*.md; do
+    [ -f "$scan_file" ] || continue
+    file_rules=$(extract_frontmatter "$scan_file" 2>/dev/null | awk '
+      /^permissions:/ { inperm = 1; next }
+      inperm && /^[^[:space:]]/ { inperm = 0 }
+      inperm && /^[[:space:]]*-/ { print }
+    ' || true)
+    while IFS= read -r line || [ -n "$line" ]; do
+      [ -n "$line" ] || continue
+      action=$(perm_field "$line" action)
+      resource=$(perm_field "$line" resource)
+      effect=$(perm_field "$line" effect)
+      if [ -z "$action" ] || [ -z "$resource" ] || [ -z "$effect" ]; then
+        fail_msg "$(rel "$scan_file"): unparseable permissions rule (expected the single-line rule form, values quoted or bare): $line $hint"
+        FAIL_ODIN_PERMISSIONS=$((FAIL_ODIN_PERMISSIONS + 1))
+        continue
+      fi
+      case "$(lower_case "$action")" in
+        read|edit|glob|grep|write)
+          # Odin holds no file tools by design: any non-deny effect on a
+          # file action is a forbidden widening — `allow` grants access
+          # outright, `ask` gates it behind user confirmation, and both
+          # fail alike.
+          if [ "$(lower_case "$effect")" != "deny" ]; then
+            fail_msg "$(rel "$scan_file"): file-action rule with a non-deny effect — Odin holds no file tools, so any file-action allow or ask fails: $line $hint"
+            FAIL_ODIN_PERMISSIONS=$((FAIL_ODIN_PERMISSIONS + 1))
+          fi
+          ;;
+      esac
+    done <<< "$file_rules"
+  done
+
+  if [ "$FAIL_ODIN_PERMISSIONS" -eq 0 ]; then
+    pass_msg "deny-all first; no non-deny file-action rules in the preamble template or any generated Odin file"
+  else
+    info_msg "${C_RED}${FAIL_ODIN_PERMISSIONS} permission-property failure(s)${C_RESET}"
+  fi
+}
+
+# ---------------------------------------------------------------------------
+# CHECK 12 — Memory entry-schema divergence guard.
+#
+# The memory entry schema exists twice inside the memory-curation skill: the
+# operative frontmatter schema and the copy embedded in the README canonical
+# template that every project's .yggdrasil-memory/README.md is generated from.
+# Both homes are structurally required — the second is scaffolded into target
+# projects — so the sync between them is validation-guarded rather than
+# hand-maintained. The skill must contain exactly two ```yaml fenced blocks
+# (these two copies and nothing else): a missing block, an extra one, an
+# unterminated fence, or any difference between the two copies fails. A schema
+# change still edits two copies; the guard turns a forgotten second edit into
+# a validation failure instead of silent drift.
+# ---------------------------------------------------------------------------
+FAIL_MEMORY_SCHEMA=0
+
+check_memory_schema() {
+  heading "Check 12: Memory entry-schema divergence guard"
+
+  local skill="$SKILLS_DIR/memories/brokk-memory-curation/SKILL.md"
+
+  if [ ! -f "$skill" ]; then
+    fail_msg "$(rel "$skill"): not found (fix: broken checkout — restore the file from git; no template edit applies)"
+    FAIL_MEMORY_SCHEMA=$((FAIL_MEMORY_SCHEMA + 1))
+    return
+  fi
+
+  # One pass over the skill: count the ```yaml fenced blocks, require every
+  # fence to close, and compare the two blocks byte-for-byte. Exit status:
+  # 0 = exactly two terminated, identical blocks; 1 = wrong block count
+  # (the count is printed for the failure message); 2 = an unterminated
+  # fence; 3 = the two blocks differ. Fence-shape-based, not
+  # line-number-pinned, so prose edits cannot silently shift what is
+  # compared — and a deleted block shrinks the count instead of letting one
+  # copy be compared against itself.
+  local out='' rc=0
+  out=$(awk '
+    /^```yaml[[:space:]]*$/ { n++; open = 1; next }
+    open && /^```/ { open = 0; closed[n] = 1; next }
+    open { block[n] = block[n] $0 "\n" }
+    END {
+      if (n != 2) { print n; exit 1 }
+      if (!closed[1] || !closed[2]) { exit 2 }
+      if (block[1] != block[2]) { exit 3 }
+    }
+  ' "$skill") || rc=$?
+
+  case "$rc" in
+    0)
+      pass_msg "memory entry-schema copies identical (operative schema and canonical-template copy)"
+      ;;
+    1)
+      fail_msg "$(rel "$skill"): expected exactly 2 fenced yaml schema blocks (the operative frontmatter schema + the copy embedded in the README canonical template); found $out $HINT_RERUN"
+      FAIL_MEMORY_SCHEMA=$((FAIL_MEMORY_SCHEMA + 1))
+      ;;
+    2)
+      fail_msg "$(rel "$skill"): an entry-schema yaml block has an unterminated fence (no closing fence line) $HINT_RERUN"
+      FAIL_MEMORY_SCHEMA=$((FAIL_MEMORY_SCHEMA + 1))
+      ;;
+    3)
+      fail_msg "$(rel "$skill"): the two entry-schema copies diverge (operative frontmatter schema vs the copy embedded in the README canonical template) — edit both copies in the same change and keep them identical $HINT_RERUN"
+      FAIL_MEMORY_SCHEMA=$((FAIL_MEMORY_SCHEMA + 1))
+      ;;
+  esac
+
+  if [ "$FAIL_MEMORY_SCHEMA" -ne 0 ]; then
+    info_msg "${C_RED}${FAIL_MEMORY_SCHEMA} schema-guard failure(s)${C_RESET}"
   fi
 }
 
@@ -1009,11 +1573,11 @@ main() {
 
   # Guard: required directories must exist.
   if [ ! -d "$AGENTS_DIR" ]; then
-    fail_msg "agents directory not found: $AGENTS_DIR"
+    fail_msg "agents directory not found: $AGENTS_DIR (fix: broken checkout — restore the directory from git; no template edit applies)"
     exit 2
   fi
   if [ ! -d "$SKILLS_DIR" ]; then
-    fail_msg "skills directory not found: $SKILLS_DIR"
+    fail_msg "skills directory not found: $SKILLS_DIR (fix: broken checkout — restore the directory from git; no template edit applies)"
     exit 2
   fi
 
@@ -1037,9 +1601,13 @@ main() {
   printf '\n'
   check_skills_license
   printf '\n'
+  check_odin_permissions
+  printf '\n'
+  check_memory_schema
+  printf '\n'
 
   # ---- Final summary -------------------------------------------------------
-  local total=$((FAIL_FRONTMATTER + FAIL_SECTIONS + FAIL_SLUG + FAIL_ODIN_FRESHNESS + FAIL_ISOLATION + FAIL_CAPABILITIES + FAIL_PARITY_MARKERS + FAIL_COMMANDS + FAIL_MANDATORY_ISOLATION + FAIL_SKILLS_LICENSE))
+  local total=$((FAIL_FRONTMATTER + FAIL_SECTIONS + FAIL_SLUG + FAIL_ODIN_FRESHNESS + FAIL_ISOLATION + FAIL_CAPABILITIES + FAIL_PARITY_MARKERS + FAIL_COMMANDS + FAIL_MANDATORY_ISOLATION + FAIL_SKILLS_LICENSE + FAIL_ODIN_PERMISSIONS + FAIL_MEMORY_SCHEMA))
 
   heading "Summary"
   printf '  %-34s %s\n' "Frontmatter parse:"        "$(fmt_count "$FAIL_FRONTMATTER")"
@@ -1052,6 +1620,8 @@ main() {
   printf '  %-34s %s\n' "Command files:"            "$(fmt_count "$FAIL_COMMANDS")"
   printf '  %-34s %s\n' "Mandatory-skill isolation:" "$(fmt_count "$FAIL_MANDATORY_ISOLATION")"
   printf '  %-34s %s\n' "License texts under skills/:" "$(fmt_count "$FAIL_SKILLS_LICENSE")"
+  printf '  %-34s %s\n' "Odin permission property:" "$(fmt_count "$FAIL_ODIN_PERMISSIONS")"
+  printf '  %-34s %s\n' "Memory-schema divergence guard:" "$(fmt_count "$FAIL_MEMORY_SCHEMA")"
   printf '  %s\n' "----------------------------------------------------"
   printf '  %-34s %s\n' "Total failures:" "$total"
   printf '\n'

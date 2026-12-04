@@ -33,7 +33,11 @@ Local git operations for version control during implementation: branch creation,
 3. **Verify and commit.**
    - Run tests (and linter if present); fix failures before committing.
    - Commit: `git commit -m "<type>: <description>"` — types: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `release:`.
-    - Subject line: imperative, lowercase, no period, ~50 characters; never WIP-style ("wip:", "todo:") — use real, descriptive messages. Add a body for non-trivial commits explaining *why* (blank line separator, wrapped at 72).
+    - Subject line: imperative, lowercase, no period, ~50 characters; never WIP-style ("wip:", "todo:") — use real, descriptive messages.
+   - Add a body for non-trivial commits explaining *why*, in one of the two sanctioned multi-line forms (paragraphs wrapped at ~72 characters):
+     - One `-m` flag per paragraph, each a single-line quoted argument — `git commit -m "<subject>" -m "<first body paragraph>"` — git separates consecutive `-m` paragraphs with blank lines automatically.
+     - `git commit -F <message file>` — the file holds the full message, with the blank line between subject and body written out; place the message file inside the working directory (outside it, the shell tool's external-directory check prompts), never stage it, and remove it after the commit.
+   - Never build a commit message with a heredoc, command substitution (`$(…)`), backticks, or process substitution (`<(…)`) — the shell permission layer rejects these shapes outright.
 
 4. **Repeat and report.**
    - Stage and commit each concern separately; re-verify tests before each commit.

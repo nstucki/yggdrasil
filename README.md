@@ -229,7 +229,7 @@ Yggdrasil ships with a curated set of optional skills. **These are starting poin
 
 Commands are **macros for user requests to Odin** — equivalent to stating the same request in natural language. Natural-language invocation remains fully valid; commands are shortcuts, not the only door. This ensures commands always flow through the full orchestration pipeline with proper review gates — never bypassing specialist review.
 
-Yggdrasil provides eight globally-installed slash-commands, available in every project once installed:
+Yggdrasil provides nine globally-installed slash-commands, available in every project once installed:
 
 - **`/yggdrasil/deliberate <question>`** — Run the Deliberation Council: multiple perspective lenses analyze the question in parallel, synthesize the competing arguments, and deliver a reasoned conclusion. Multi-specialist workflow; expect to wait.
 - **`/yggdrasil/research <topic>`** — Conduct deep research: decompose the topic into independent research areas, investigate each in parallel with review, and deliver a concise, question-targeted report. Adaptive multi-specialist workflow; expect to wait.
@@ -239,6 +239,7 @@ Yggdrasil provides eight globally-installed slash-commands, available in every p
 - **`/yggdrasil/remember [topic]`** — Promote reviewed findings to the project knowledge base. Runs the reviewed promotion pipeline (orchestrated, not an instant write). The only way promotion is initiated; never automatic at task wrap-up.
 - **`/yggdrasil/dream [scope]`** — Consolidate and audit the knowledge base for duplicates, contradictions, and staleness. Orchestrated maintenance; may prune by judgment but never silently performs a forget.
 - **`/yggdrasil/forget <scope>`** — Delete entries from the knowledge base. Destructive and always confirmed before dispatch; invocation is intent, not confirmation. Working-tree only; full wipe requires a second confirmation.
+- **`/yggdrasil/cleanup <scope>`** — Delete stale task directories from the transient Yggdrasil Workspace. Destructive and always confirmed before dispatch: candidates are listed with identifying details, the user explicitly confirms the exact directories, exactly the confirmed scope is deleted, and the removal is scope-reviewed. Invocation is intent, not confirmation; the current task's own directory is never a default candidate.
 
 Each command routes through the full orchestration pipeline — reviewed at every stage, never an instant or unreviewed write.
 
@@ -303,7 +304,7 @@ Specialist skills (Mimir, Brokk, Heimdall, Kvasir, Bragi) are plain Markdown fil
    $CONFIG_BASE/yggdrasil/generate-capabilities.sh
    ```
 
-   This harvests the new skill's frontmatter into `$CONFIG_BASE/skills/yggdrasil/shared/capability-inventory/SKILL.md`, making it visible to Odin and Kvasir. **This step is required and nothing checks it for you** — a skill added without regeneration is invisible to planning. (`setup.sh` reruns the generator on every install and upgrade, so fresh installs are always current.)
+   This harvests the new skill's frontmatter into `$CONFIG_BASE/skills/yggdrasil/shared/capability-inventory/SKILL.md`, making it visible to Odin and Kvasir. **This step is required — nothing regenerates it for you** — a skill added without regeneration is invisible to planning. You can check for drift first by appending `--check` to the same generator command: it exits 0 when the installed inventory is fresh and non-zero with a drift report when the installed tree has moved on (or the inventory is missing). (`setup.sh` reruns the generator on every install and upgrade, so fresh installs are always current.)
 
 For example, `$CONFIG_BASE/skills/yggdrasil/brokk/brokk-shell-scripting/SKILL.md` (frontmatter `name: brokk-shell-scripting`) appears in the inventory under **implementer** as `shell-scripting` after regeneration.
 
@@ -360,7 +361,7 @@ After you add a new skill or grant a new tool to a specialist, you must regenera
 $CONFIG_BASE/yggdrasil/generate-capabilities.sh
 ```
 
-This is a one-line command that harvests all skill frontmatter and custom capabilities into a single `capability-inventory/SKILL.md` file. Without regeneration, your new skill or tool will be invisible to planning and task execution. (`setup.sh` automatically regenerates the inventory on every install and upgrade, so fresh installs are always current.)
+This is a one-line command that harvests all skill frontmatter and custom capabilities into a single `capability-inventory/SKILL.md` file. Without regeneration, your new skill or tool will be invisible to planning and task execution. To check for staleness without regenerating anything, run the same generator with `--check` — it exits 0 when the installed inventory matches the current tree, and non-zero with a drift report (or a missing-inventory report) otherwise. Detection is its whole job: nothing regenerates automatically and no session hooks exist — regeneration stays your explicit act. (`setup.sh` automatically regenerates the inventory on every install and upgrade, so fresh installs are always current.)
 
 ### Deliberation Council
 
