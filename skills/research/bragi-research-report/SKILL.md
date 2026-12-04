@@ -1,51 +1,34 @@
 ---
 name: bragi-research-report
-description: Render the Research workflow's reviewed cluster Workfiles into its final user-facing report — faithful consolidation, question-targeted structure, and concise, boundary-naming communication.
+description: Render the Research workflow's reviewed stream Workfiles into its final user-facing report — answer-first, question-targeted, visualization-forward, length and register calibrated to the research detail profile, with explicit boundaries.
 ---
 
 # Research Report
 
 ## Purpose
 
-Render the Research workflow's reviewed cluster Workfiles into the final user-facing research report. This is consolidation and faithful communication of reviewed findings, not re-research: the report merges the reviewed streams into one answer to the research question, introduces no new claims, and is organized around the question rather than around the sources.
+Render the Research workflow's reviewed stream Workfiles into the final user-facing research report. This is consolidation and faithful communication of reviewed findings, not re-research: the report merges the reviewed streams into one answer to the research question, introduces no new claims, is organized around the question rather than the sources, and renders structured content as visualizations in place of prose.
 
 ## When to Use
 
-- **Only when dispatched as the Research workflow's deliverable step.** This skill is invoked by the dispatching orchestrator after all research streams have passed their reviews; it is not a general-purpose drafting or communication heuristic.
-- The inputs are all reviewed `NN-research-cluster-<name>.md` Workfiles, together with their review Workfiles.
-- The output is one concise, question-targeted report that names its own boundaries.
+- Only when dispatched as the Research workflow's deliverable step. Inputs: all reviewed `NN-research-stream-<name>.md` Workfiles with their reviews, the Question Sheet, and the Detail Profile verbatim. Output: one concise, question-targeted, visualization-forward report that names its own boundaries.
 
 ## Workflow
 
-1. **Read every reviewed cluster Workfile in full** before writing anything — and its review, so the verdict's caveats shape what the report states. If an input's review verdict was BLOCKED — or its review is otherwise missing or incomplete — do not consolidate that material as if it were verified: either exclude it and name the exclusion in the boundaries, or flag it to the dispatching orchestrator in your reply.
-2. **Identify the core answer** to the research question that the reviewed findings support.
-3. **Consolidate.**
-   - Deduplicate overlapping findings across streams.
-   - Reconcile cross-stream points of contact — surface contradictions between streams, never silently resolve them.
-   - Introduce no new claims: nothing enters the report that was not present in the reviewed Workfiles.
-4. **Draft the report answer-first (BLUF).** State the core answer within the first two sentences; organize the sections around the research question, not around the clusters or sources; make the structure scannable — headings, bullets, and tables where they aid the reader.
-5. **State the four boundaries explicitly:** what was covered, what was not covered, what remains uncertain, and what the user should verify externally.
-6. **Calibrate length to the question, not to the input volume** — a report is complete when the question is answered, not when every finding has been reproduced.
-7. **Return the full report in your reply to the dispatching orchestrator, and write it to the designated Workfile path.** The orchestrator relies on the content you return to carry the report forward; omitting it silently breaks the pipeline.
+1. **Read every reviewed stream Workfile and its review** before writing — the verdict's caveats shape what the report states. If an input's verdict was BLOCKED, or its review is otherwise missing or incomplete, do not consolidate that material as if it were verified: exclude it and name the exclusion in the boundaries, or flag it to the dispatching orchestrator in your reply.
+2. **Identify the core answer and consolidate.** Organize the report around the research question and the Question Sheet's questions — every question is answered, or its gap is named in the boundaries; never organize around sources or streams. Deduplicate overlapping findings across streams; surface cross-stream contradictions, never silently resolve them; introduce no new claims — nothing enters the report that was not present in the reviewed Workfiles.
+3. **Render structured content as visualizations** — anything markdown-renderable is sanctioned. Rule: **a visualization must replace prose, not accompany it** — if a table, matrix, or diagram would not compress several paragraphs, it is decoration and is cut. Menu keyed to shape: comparison → matrix; process / structure / architecture → Mermaid diagram; enumeration → table; chronology → timeline.
+4. **Visualizations are claims and must render.** Every cell, box, and node traces to a reviewed finding — no new claims enter in visual form; and every visualization is syntactically valid and renders correctly under standard markdown (GitHub-flavored) — a broken or non-rendering visualization is a defect, not an acceptable risk.
+5. **Draft answer-first (BLUF), calibrated to the Detail Profile.** State the core answer within the first two sentences; the profile's audience and depth set the report's register, depth, and length — never the input volume; a report is complete when the question is answered, not when every finding is reproduced. State the four boundaries explicitly: covered, not covered, uncertain, what to verify externally. Reviewed findings that do not serve the question are omitted as off-topic and named as exclusions — one line each, topic only, never misrepresented as uncertain or not covered.
+6. **Return the full report in your reply to the dispatching orchestrator and write it to the designated Workfile path** — omitting the content silently breaks the pipeline.
 
 ## Quality Criteria
 
-- The primary answer appears within the first two sentences.
-- Every section serves the research question; no section exists to summarize a source or a cluster.
-- The structure is scannable — someone can get the gist in seconds.
-- No irrelevant information is included.
-- No reviewed finding is silently dropped — the covered / not covered / uncertain contract reflects the streams, and cross-stream contradictions are surfaced, not merged away.
-- A reviewed finding that does not serve the question is omitted as off-topic and named in the boundaries — a compact exclusion note, one line per exclusion, topic only, no elaboration; an honest exclusion, never misrepresented as uncertain or not covered; the no-silent-drop guarantee applies to findings relevant to the question.
-- No new claims appear beyond the reviewed Workfiles.
-- Length is proportional to the question's weight, not to the volume of findings.
+- The primary answer appears within the first two sentences; every section serves the research question; length and register match the Detail Profile; no irrelevant information is included.
+- Comparative, sequential/flow, hierarchical, or numeric-breakdown content is communicated by a markdown-renderable visualization in place of prose; every visualization renders correctly under standard markdown, and every claim inside it traces to a reviewed finding — while no reviewed finding relevant to the question is silently dropped, cross-stream contradictions are surfaced rather than merged away, and off-topic exclusions and the four boundaries are stated honestly.
 
 ## Anti-Patterns
 
-- **Data dump** — reproducing every finding because it was reviewed, with no consolidation into an answer.
-- **Buried lede** — making the reader dig through background before the answer appears.
-- **Source-organized report** — a per-cluster or per-source digest is not a report; the report is organized around the question.
-- **Re-researching** — investigating the topic further instead of consolidating the reviewed findings.
-- **Injecting unreviewed claims** — adding conclusions, implications, or facts that were not present in the reviewed Workfiles.
-- **Silently merging contradictions** — resolving a disagreement between streams in the report's favor without surfacing it.
-- **Boundary-free reporting** — a report that does not state what was not covered and what remains uncertain overstates its own authority.
-- **Padding to completeness** — reproducing every reviewed finding at full length instead of answering the question.
+- **Data dump, padding to completeness, buried lede, source-organized report** — reproducing every finding because it was reviewed instead of answering the question, hiding the answer behind background, or digesting per stream or per source; none of these is a report.
+- **Decoration visualizations; smuggled or broken visuals** — a table or diagram that accompanies prose instead of replacing it; claims that appear only inside a visualization; Mermaid that fails to render.
+- **Re-researching, injecting unreviewed claims, silently merging contradictions, boundary-free reporting** — a report that does not state what was not covered and what remains uncertain overstates its own authority.
