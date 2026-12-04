@@ -214,11 +214,15 @@ plant_blob 30d716667dbd18991736033cdafcdd0a9540b2e8 \
 plant_blob 63f554c7e3f3055a345c135482a2344049d4b78c \
   "$base1/skills/yggdrasil/engineering/brokk-test-driven-development/SKILL.md"
 
-# Byte-identity fixture (context review 05 §3.4): the current
-# skills/tdd/brokk-tdd-commit/SKILL.md is byte-identical to the retired
-# path's final historical blob 8109181932a9eebd0bf2cafafd107d2d54f577ec.
-mkdir -p "$base1/skills/yggdrasil/engineering/brokk-tdd-commit"
-cp "$REPO_ROOT/skills/tdd/brokk-tdd-commit/SKILL.md" \
+# Byte-identity fixture (context review 05 §3.4): plant the retired path's
+# final historical blob 8109181932a9eebd0bf2cafafd107d2d54f577ec (last
+# shipped at d43c91d^, renamed away by d43c91d) directly, NOT a copy of the
+# live skills/tdd/brokk-tdd-commit/SKILL.md. The two were byte-identical
+# when this fixture was written, but any legitimate edit to the live file
+# breaks that identity and turns the untouched artifact into an apparent
+# user divergence; planting the blob decouples the fixture from the live
+# file's content, like every other untouched-artifact fixture above.
+plant_blob 8109181932a9eebd0bf2cafafd107d2d54f577ec \
   "$base1/skills/yggdrasil/engineering/brokk-tdd-commit/SKILL.md"
 
 # User-authored diverged file at the 8th retired path: historical final blob
