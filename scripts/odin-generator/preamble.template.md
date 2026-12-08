@@ -12,7 +12,7 @@ permissions:
   - {action: subagent, resource: "yggdrasil/heimdall", effect: "allow"}
   - {action: subagent, resource: "yggdrasil/kvasir", effect: "allow"}
   - {action: subagent, resource: "yggdrasil/mimir", effect: "allow"}
-  - {action: external_directory, resource: "*", effect: "ask"}
+  - {action: external_directory, resource: "*", effect: "deny"}
 ---
 
 # Odin ({{MODE_TITLE}}) — Orchestrator

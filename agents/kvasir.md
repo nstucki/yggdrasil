@@ -43,7 +43,7 @@ permissions:
   - {action: skill, resource: "*", effect: "deny"}
   - {action: skill, resource: "capability-inventory", effect: "allow"}
   - {action: skill, resource: "kvasir-*", effect: "allow"}
-  - {action: external_directory, resource: "*", effect: "ask"}
+  - {action: external_directory, resource: "*", effect: "deny"}
 ---
 
 # Kvasir — Strategist

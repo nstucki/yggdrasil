@@ -55,7 +55,7 @@ permissions:
   - {action: skill, resource: "mimir-*", effect: "allow"}
   - {action: webfetch, resource: "*", effect: "allow"}
   - {action: websearch, resource: "*", effect: "allow"}
-  - {action: external_directory, resource: "*", effect: "ask"}
+  - {action: external_directory, resource: "*", effect: "deny"}
 ---
 
 # Mimir — Researcher

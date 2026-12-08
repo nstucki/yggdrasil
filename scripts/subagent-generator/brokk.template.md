@@ -54,7 +54,7 @@ permissions:
   - {action: read, resource: "*", effect: "allow"}
   - {action: skill, resource: "*", effect: "deny"}
   - {action: skill, resource: "brokk-*", effect: "allow"}
-  - {action: external_directory, resource: "*", effect: "ask"}
+  - {action: external_directory, resource: "*", effect: "deny"}
 ---
 
 # Brokk — Implementer
