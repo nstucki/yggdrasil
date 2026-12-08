@@ -31,6 +31,7 @@ When tasked to establish `.yggdrasil-memory/` in a project:
    ├── README.md       (canonical template from this skill)
    └── INDEX.md        (empty manifest with header in place)
    ```
+   Topic subdirectories are created on demand during promotion or Dream — never pre-created empty at establishment.
 3. **Populate `README.md`** from the canonical template (see Quality Criteria section below for the exact template text).
 4. **Initialize `INDEX.md`** with a header and empty-state placeholder (see Quality Criteria section).
 5. **Verify the directory is not gitignored.** If a `.gitignore` pattern excludes `.yggdrasil-memory/` (e.g., a broad `.yggdrasil-*` entry), report this to the requesting agent — the knowledge base is intended to be git-tracked.
@@ -46,13 +47,13 @@ When tasked to promote reviewed findings into Yggdrasil Memory:
    - Durable (not task-specific, not transient state, not reproducible in seconds by reading one file).
    - Worth retaining across multiple tasks (decisions, hard-won findings, project facts).
    - **Never** secrets, credentials, or sensitive data.
-3. **Organize by topic.** Group related claims into logical topics (e.g., "ci-pipeline," "database-migrations"). One topic = one entry file.
+3. **Organize by topic.** Group related claims into logical topics (e.g., "ci-pipeline," "database-migrations"). One topic = one entry file. The topic filename must be unique across the entire knowledge base, not just its directory.
 4. **Write or update entry files.** For each topic:
-   - Create a new file `<topic>.md` or update an existing one.
+   - Create a new file — `<topic>.md` at the root or `<dir>/<topic>.md` inside a topic directory — or update an existing one. Placement is organizational, not identity: choose an existing topic directory, create a new topic directory (only when ~3 entries share a theme), or place the entry at the root — all three are valid, and a flat knowledge base with every entry at the root is fully compliant. Entry depth is capped at two levels: the root, or exactly one topic subdirectory below it.
    - Include YAML frontmatter with required fields (see Quality Criteria for the schema).
    - Write the markdown body with the distilled knowledge, organized for clarity.
    - **Cite sources precisely:** in the frontmatter `sources` field, list file paths and line numbers (e.g., `scripts/validate.sh:42-50`, `AGENTS.md:35`).
-5. **Update `INDEX.md`.** Add or update one line per entry: topic name, brief summary, updated date. Keep the manifest in sync with the files on disk.
+5. **Update `INDEX.md`.** Add or update one line per entry: topic name, relative path, brief summary, updated date. Keep the manifest in sync with the files on disk.
 6. **Leave changes in the working tree. Do not commit.** The diff is reviewed downstream; committing is the user's act, never an agent's.
 7. **Report completion** to the requesting agent with the list of entries created/updated and the Memory paths.
 
@@ -65,17 +66,18 @@ When tasked to apply a reviewed audit to the knowledge base:
    - **Merge/deduplicate:** Combine overlapping entries into one authoritative entry; union their source citations.
    - **Reconcile contradictions:** Where the audit identified conflicting claims, follow its guidance on which entry to keep (mark the loser `superseded` or delete it).
    - **Prune:** Delete entries the audit marked as obsolete, trivially re-derivable, or below the value bar. Downgrade `confidence` on aging unverified entries per the audit's guidance.
-   - **Reorganize:** Split bloated topic files, rename topics, or restructure as the audit recommends.
+   - **Reorganize:** Split bloated topic files, rename topics, move entries between directories, and create, rename, merge, or retire topic directories, as the audit recommends.
 3. **Update `INDEX.md`.** Rebuild the manifest to reflect all changes (deletions, merges, renames, confidence downgrades).
-4. **Leave changes in the working tree. Do not commit.** The diff is reviewed downstream; committing is the user's act, never an agent's.
-5. **Report completion** to the requesting agent with a summary of changes (entries merged, deleted, reorganized, confidence adjusted) and the Memory paths.
+4. **Run the layout audit checklist.** On every Dream pass, verify and fix: every manifest row's Path matches a file on disk, and every entry file on disk has a row; topic filenames are unique across the whole tree; entry depth ≤ 2 — every entry lives at the root or exactly one topic subdirectory below it; no subdirectory contains `README.md` or `INDEX.md`.
+5. **Leave changes in the working tree. Do not commit.** The diff is reviewed downstream; committing is the user's act, never an agent's.
+6. **Report completion** to the requesting agent with a summary of changes (entries merged, deleted, reorganized, confidence adjusted) and the Memory paths.
 
 ### Deletion Workflow (Forget)
 
 When tasked to delete entries from the knowledge base:
 
 1. **Verify the scope.** The requesting agent provides an explicit, confirmed list of entry names/topics to delete. This list has already been presented to the user and confirmed. Do not infer, expand, or interpret the scope — delete exactly what you are given.
-2. **Delete entry files.** Remove the named `.md` files from `.yggdrasil-memory/`.
+2. **Delete entry files.** Remove the named entry files at the paths given in the confirmed list/manifest.
 3. **Update `INDEX.md`.** Remove the corresponding lines from the manifest. Ensure the manifest remains valid and consistent.
 4. **Leave changes in the working tree. Do not commit.** The diff is reviewed downstream; committing is the user's act, never an agent's.
 5. **Report completion** to the requesting agent with the list of deleted entries and confirmation that the manifest is consistent.
@@ -102,7 +104,7 @@ status: <active|stale|superseded>
 ```
 
 **Field definitions:**
-- `topic`: Unique identifier for the entry, kebab-case, matching the filename (without `.md`).
+- `topic`: Unique identifier for the entry across the whole knowledge base, kebab-case, matching the filename (without `.md`). Its directory is placement, not identity — moving an entry never changes its topic.
 - `created`: ISO date when the entry was first written.
 - `updated`: ISO date of the most recent modification.
 - `sources`: List of file paths and/or line ranges where the claims in this entry are sourced. Always cite verifiable sources; never leave this empty.
@@ -116,10 +118,11 @@ The manifest lists all entries in the knowledge base. Format:
 ```markdown
 # Yggdrasil Memory Index
 
-| Topic | Summary | Updated |
-|-------|---------|---------|
-| ci-pipeline | CI requires Node 20; builds fail on older versions | 2026-07-23 |
-| database-migrations | Migrations run in CI, not at app startup | 2026-07-23 |
+| Topic | Path | Summary | Updated |
+|-------|------|---------|---------|
+| ci-pipeline | infra/ci-pipeline.md | CI requires Node 20; builds fail on older versions | 2026-07-23 |
+| database-migrations | infra/database-migrations.md | Migrations run in CI, not at app startup | 2026-07-23 |
+| legacy-decision | legacy-decision.md | Decided in 2026-03 to keep the flat build script | 2026-03-14 |
 ```
 
 **Empty state** (as scaffolded at establishment; remove the placeholder line when the first entry row is added):
@@ -127,16 +130,16 @@ The manifest lists all entries in the knowledge base. Format:
 ```markdown
 # Yggdrasil Memory Index
 
-| Topic | Summary | Updated |
-|-------|---------|---------|
+| Topic | Path | Summary | Updated |
+|-------|------|---------|---------|
 
 _No entries yet._
 ```
 
 **Rules:**
 - One row per entry file.
-- Columns: topic name, one-line summary, updated date (ISO format).
-- Keep the manifest in sync with the files on disk — every `.md` file in the directory (except `README.md` and `INDEX.md` itself) must have a corresponding row.
+- Columns: topic name, relative path (from the `.yggdrasil-memory/` root), one-line summary, updated date (ISO format).
+- Keep the manifest in sync with the files on disk — every entry `.md` file anywhere under `.yggdrasil-memory/`, at the root or inside a topic subdirectory, must have a corresponding row with an accurate path. `README.md` and `INDEX.md` exist only at the root; never create them in subdirectories.
 - When entries are added, merged, deleted, or renamed, update the manifest immediately.
 
 ### README.md Canonical Template
@@ -175,16 +178,20 @@ status: <active|stale|superseded>
 ```
 
 **Fields:**
-- `topic`: Unique identifier, kebab-case, matching the filename (without `.md`).
+- `topic`: Unique identifier across the whole knowledge base, kebab-case, matching the filename (without `.md`). Its directory is placement, not identity — moving an entry never changes its topic.
 - `created`: ISO date when the entry was first written.
 - `updated`: ISO date of the most recent modification.
 - `sources`: File paths and/or line ranges where the claims are sourced. Always cite verifiable sources.
 - `confidence`: `high` (verified recently), `medium` (verified but aging), `low` (unverified or contradicted).
 - `status`: `active` (current), `stale` (unverified for a long time), `superseded` (replaced by a newer entry).
 
+## Directory Layout
+
+Entry files live either at the root of this directory or exactly one topic subdirectory below it (entry depth ≤ 2). Topic subdirectories are optional and emergent — create one when ~3 entries share a theme; a flat knowledge base is fully valid. Directories are never nested, and placement is organizational, not identity: moving an entry never changes its topic. `README.md` and `INDEX.md` exist only at this directory's root — never create them in subdirectories.
+
 ## INDEX.md
 
-The `INDEX.md` file is a manifest listing all entries in the knowledge base. It is kept in sync with the files on disk — every entry file must have a corresponding row in the manifest.
+The `INDEX.md` file is a manifest listing all entries in the knowledge base — one row per entry with its topic, relative path, one-line summary, and updated date. It is kept in sync with the files on disk: every entry file must have a corresponding row in the manifest, and every row's path must match a file on disk.
 
 ## Maintenance
 
@@ -210,6 +217,7 @@ This README is generated from the canonical template in the `brokk-memory-curati
 - **Every entry must cite verifiable sources.** The `sources` field must list file paths and/or line numbers where the claims are grounded. Never cite a source you have not read.
 - **No entry created or modified without a distinct upstream reviewed Workfile backing it.** Promotion requires a reviewed research Workfile. Consolidation requires a reviewed audit. Deletion requires explicit user confirmation. Never write to Yggdrasil Memory based on your own reasoning or inference.
 - **INDEX.md always kept in sync.** Every entry file on disk must have a corresponding row in the manifest. Every row in the manifest must correspond to a file on disk.
+- **Path column accurate for every row.** Each manifest row's Path must give the entry file's actual location under `.yggdrasil-memory/`; update the path whenever an entry moves.
 - **Never promote secrets or credentials.** Entries are git-tracked by default and visible in diffs.
 - **Never commit Yggdrasil Memory changes.** All mutations — promotion, consolidation, deletion — are left in the working tree; committing is the user's act.
 - **Confidence and status fields are honest.** Mark entries `low` confidence if sources are old or unverified. Mark entries `stale` if they have not been re-verified in a long time. Never overstate certainty.
@@ -218,6 +226,10 @@ This README is generated from the canonical template in the `brokk-memory-curati
 
 - **Fabricating knowledge not present in sources.** Every claim must be extractable from the reviewed Workfile or original sources you read. Never extrapolate, infer, or add reasoning beyond what the sources support.
 - **Skipping INDEX.md updates.** Update the manifest every time you modify entry files; an out-of-sync manifest defeats its purpose.
+- **Nesting directories deeper than one level.** Entry depth is capped at two levels: the root, or exactly one topic subdirectory below it. Never create directories inside topic directories.
+- **Creating `README.md` or `INDEX.md` in subdirectories.** They exist only at the knowledge base root.
+- **Moving an entry without updating its manifest path.** Every file move must update the row's Path in the same change; a stale path makes the entry undiscoverable.
+- **Reusing a topic filename that already exists elsewhere in the tree.** Topic filenames are unique across the whole knowledge base — a duplicate filename makes the topic ambiguous regardless of directory.
 - **Expanding a Forget scope beyond what was confirmed.** The requesting agent provides an explicit list of entries to delete. Delete exactly that list, nothing more. Never infer "related" entries or "probably stale" entries to delete alongside the confirmed scope.
 - **Treating Yggdrasil Memory entries as a place for raw or unreviewed notes.** Yggdrasil Memory is not a scratch pad. Every entry is a durable claim backed by reviewed sources. If you are tempted to write something without a reviewed source, it does not belong in Yggdrasil Memory yet.
 - **Promoting task narratives or transient state.** Yggdrasil Memory is for durable knowledge, not "what happened in this task" or "the current state of X." If a claim is only true for this task or only true right now, it is not durable enough for Yggdrasil Memory.
