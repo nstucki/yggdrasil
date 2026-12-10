@@ -66,20 +66,19 @@ Generates the five subagent files (bragi, brokk, heimdall, kvasir, mimir) from p
 
 **Script:** `validate.sh`
 
-Read-only structural validator that performs twelve checks:
+Read-only structural validator that performs eleven checks:
 
 1. **Frontmatter parse** — Agent and skill files have well-formed YAML frontmatter; agents are opencode v2-native (`description` required, explicit `mode`, a non-empty `permissions` rule array, no deprecated v1 keys such as `name`, `temperature`, or `permission`); Odin `subagent` rules must reference namespaced `yggdrasil/…` IDs; skills keep `name` + `description`
 2. **Required skill sections** — Skills contain the 5 required sections in correct order
 3. **Slug/name match** — Skill `name:` field matches its directory slug
 4. **Agent freshness** — All 8 agent files match regenerated output (byte-identical)
 5. **Subagent isolation** — Subagent prompts and skills don't reference other agents by name
-6. **Capability mirror** — Skill descriptions don't leak agent names; repo scaffold is empty
-7. **Invariant markers (Odin doctrine, verdict block, forbidden grammar)** — Odin agent files contain invariant orchestration markers; the fenced `yggdrasil-verdict` block grammar is pinned in the Heimdall workflow template (its single definition site); and the forbidden internal-verdict grammar literals — read at run time from `scripts/forbidden-grammar.list`, their single source — must stay absent from the generator sources, the generated agents, and every skill file
-8. **Command files** — Command definitions have valid frontmatter (`agent` pinned to exactly `yggdrasil/odin-interactive`, `subagent: false`, no deprecated `subtask` key) and a non-empty template body
-9. **Mandatory-skill isolation** — No skill under a mandatory feature directory references the slug of a skill that ships only with an optional agent bundle
-10. **No license texts under skills/** — license files live in the repo-root `LICENSES/` directory, which `setup.sh` never copies
-11. **Odin permission property** — the Odin preamble keeps its deny-all first rule, and no file-action (`read`/`edit`/`glob`/`grep`/`write`) rule with effect `allow` or `ask` may appear in the preamble template or in any generated Odin file: the orchestrator holds no file tools by design, so any such rule — any resource, allow or `ask` alike — fails, and the empty file-tool surface cannot silently reappear or widen
-12. **Memory entry-schema divergence guard** — the memory-curation skill's two ```yaml schema blocks are both structurally required and must be identical; a missing or extra block, an unterminated fence, or any difference between the two copies fails
+6. **Invariant markers (Odin doctrine, verdict block, forbidden grammar)** — Odin agent files contain invariant orchestration markers; the fenced `yggdrasil-verdict` block grammar is pinned in the Heimdall workflow template (its single definition site); and the forbidden internal-verdict grammar literals — read at run time from `scripts/forbidden-grammar.list`, their single source — must stay absent from the generator sources, the generated agents, and every skill file
+7. **Command files** — Command definitions have valid frontmatter (`agent` pinned to exactly `yggdrasil/odin-interactive`, `subagent: false`, no deprecated `subtask` key) and a non-empty template body
+8. **Mandatory-skill isolation** — No skill under a mandatory feature directory references the slug of a skill that ships only with an optional agent bundle
+9. **No license texts under skills/** — license files live in the repo-root `LICENSES/` directory, which `setup.sh` never copies
+10. **Odin permission property** — the Odin preamble keeps its deny-all first rule, and no file-action (`read`/`edit`/`glob`/`grep`/`write`) rule with effect `allow` or `ask` may appear in the preamble template or in any generated Odin file: the orchestrator holds no file tools by design, so any such rule — any resource, allow or `ask` alike — fails, and the empty file-tool surface cannot silently reappear or widen
+11. **Memory entry-schema divergence guard** — the memory-curation skill's two ```yaml schema blocks are both structurally required and must be identical; a missing or extra block, an unterminated fence, or any difference between the two copies fails
 
 **Usage:**
 ```bash
@@ -186,12 +185,6 @@ Both generators are pure concatenation scripts:
 - **Subagents:** `{agent}.template.md` + newline + `workspace.fragment.md` (all five agents, including brokk) + (newline + `tooling.fragment.md` for the Workfile authors — bragi, heimdall, kvasir, mimir) + newline + `memory.fragment.md` + newline + `{agent}.workflow.template.md` (each agent's own workflow tail; see `generate-subagents.sh:101-122`)
 
 No complex logic — just `cat` and `sed`. This makes the generators transparent and the parity checks deterministic.
-
-## Capability Inventory Generator
-
-**Script:** `../config-home/generate-capabilities.sh` (not in this directory)
-
-Generates the dynamic capability-inventory skill (a separate system from the agent generators). Unlike the scripts here, it is **install-side**: `setup.sh` copies it to `$CONFIG_BASE/yggdrasil/` and it runs against the installed layout, not the repo. It lives in `config-home/` together with the `custom-capabilities.yaml` scaffold — both are payload for the installed config home. See the main README.
 
 ---
 

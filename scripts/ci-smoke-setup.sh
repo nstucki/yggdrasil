@@ -10,8 +10,7 @@
 #          repo path was ever shipped in HEAD-reachable history AND its
 #          content hash matches one of that path's historical blob hashes;
 #          emptied parent directories are pruned up to (not including) the
-#          namespace roots; the generated capability-inventory is never a
-#          candidate and is regenerated every install.
+#          namespace roots.
 #   AC-D2  conservative fallback when history is unusable (no .git, shallow
 #          clone): live-check agents/commands only, skills add-only, loud
 #          notice printed.
@@ -25,9 +24,8 @@
 #          cleaned by AC-D1 on the first install (no bootstrap).
 #   AC-D7  header/usage/prompt/README promises state clean-replace and plain
 #          overwrite honestly; non-tty exit-1 gating preserved.
-#   AC-D9  user content preserved in every mode: custom-capabilities.yaml
-#          never touched; never-shipped skills and content-diverged files
-#          never deleted.
+#   AC-D9  user content preserved in every mode: never-shipped skills and
+#          content-diverged files never deleted.
 #
 # Historical "untouched artifact" fixtures are planted from blob SHAs of this
 # repository's HEAD-reachable history: an untouched artifact is byte-identical
@@ -166,10 +164,10 @@ fi
 
 repo_skills=$(find "$REPO_ROOT/skills" -type f -name 'SKILL.md' | wc -l)
 base_skills=$(find "$base1/skills/yggdrasil" -type f -name 'SKILL.md' | wc -l)
-if [ "$base_skills" -eq $((repo_skills + 1)) ]; then
-  ok_msg "all ${repo_skills} skills installed plus the generated inventory"
+if [ "$base_skills" -eq "$repo_skills" ]; then
+  ok_msg "all ${repo_skills} skills installed"
 else
-  bad_msg "all ${repo_skills} skills installed plus the generated inventory (found ${base_skills})"
+  bad_msg "all ${repo_skills} skills installed (found ${base_skills})"
 fi
 
 agent_drift=0
@@ -183,13 +181,6 @@ if [ "$agent_drift" -eq 0 ]; then
 else
   bad_msg "installed agent files are byte-identical to the repo"
 fi
-
-expect_present "$base1/skills/yggdrasil/shared/capability-inventory/SKILL.md" \
-  "generated capability-inventory installed"
-expect_present "$base1/yggdrasil/generate-capabilities.sh" \
-  "capability generator installed"
-expect_present "$base1/yggdrasil/custom-capabilities.yaml" \
-  "custom-capabilities scaffold installed"
 
 # ── Scenario 2 — clean-replace upgrade over planted fixtures ─────────────────
 
@@ -266,15 +257,6 @@ link_path="$base1/skills/yggdrasil/brokk/brokk-api-design/SKILL.md"
 mkdir -p "$(dirname "$link_path")"
 ln -s "$precious" "$link_path"
 
-# User-modified custom-capabilities.yaml (must be preserved verbatim).
-printf 'smoke-user-grant-marker: true\n' >> "$base1/yggdrasil/custom-capabilities.yaml"
-caps_before="$tmp/caps-before"
-cp "$base1/yggdrasil/custom-capabilities.yaml" "$caps_before"
-
-# Tampered generated inventory (must be regenerated, never deleted-and-lost).
-printf 'GARBAGE TAMPER (smoke fixture)\n' \
-  > "$base1/skills/yggdrasil/shared/capability-inventory/SKILL.md"
-
 # Locally-modified managed files in all three trees (plain overwrite, no .bak).
 mod_agent="$base1/agents/yggdrasil/$(basename "$(find "$REPO_ROOT/agents" -type f -name '*.md' | sort | head -1)")"
 mod_agent_src="$REPO_ROOT/agents/$(basename "$mod_agent")"
@@ -338,19 +320,6 @@ case "$RUN_OUT" in
   *[Ss]ymlink*) ok_msg "AC-D1: the symlink refusal is warned in the output" ;;
   *) bad_msg "AC-D1: the symlink refusal is warned in the output" ;;
 esac
-
-if cmp -s "$caps_before" "$base1/yggdrasil/custom-capabilities.yaml"; then
-  ok_msg "AC-D9: custom-capabilities.yaml preserved byte-for-byte"
-else
-  bad_msg "AC-D9: custom-capabilities.yaml preserved byte-for-byte"
-fi
-
-if grep -q '^## Purpose' "$base1/skills/yggdrasil/shared/capability-inventory/SKILL.md" \
-  && ! grep -q 'GARBAGE TAMPER' "$base1/skills/yggdrasil/shared/capability-inventory/SKILL.md"; then
-  ok_msg "AC-D1: tampered generated inventory regenerated (never a candidate)"
-else
-  bad_msg "AC-D1: tampered generated inventory regenerated (never a candidate)"
-fi
 
 if diff -q "$mod_agent_src" "$mod_agent" >/dev/null 2>&1; then
   ok_msg "AC-D3: locally-modified agent file overwritten byte-identical to source"
@@ -451,13 +420,13 @@ echo "Scenario 5 — fallback: payload without usable history, no .git (AC-D2, D
 
 nogit="$tmp/nogit"
 mkdir -p "$nogit"
-cp -R "$REPO_ROOT/agents" "$REPO_ROOT/skills" "$REPO_ROOT/commands" "$REPO_ROOT/config-home" "$nogit/"
+cp -R "$REPO_ROOT/agents" "$REPO_ROOT/skills" "$REPO_ROOT/commands" "$nogit/"
 cp "$REPO_ROOT/setup.sh" "$nogit/setup.sh"
 
 base2="$tmp/base2"
 mkdir -p "$base2/agents/yggdrasil" "$base2/commands/yggdrasil" \
   "$base2/skills/yggdrasil/engineering/brokk-tdd-commit" \
-  "$base2/skills/yggdrasil/mimir/mimir-smoke-user-skill" "$base2/yggdrasil"
+  "$base2/skills/yggdrasil/mimir/mimir-smoke-user-skill"
 plant_blob f8571723c882c2ed47749d76cf8e2cfb75c6ab4c "$base2/agents/yggdrasil/eitri.md"
 printf 'user-authored command (smoke fixture)\n' > "$base2/commands/yggdrasil/user-own-cmd.md"
 cp "$REPO_ROOT/skills/tdd/brokk-tdd-commit/SKILL.md" \
@@ -470,7 +439,6 @@ description: user-authored smoke fixture skill, never shipped upstream
 
 # User-authored fixture
 EOF
-printf 'user grants (smoke fixture)\n' > "$base2/yggdrasil/custom-capabilities.yaml"
 
 run_setup "$nogit/setup.sh" -y -c "$base2"
 expect_rc 0 "$RUN_RC" "fallback install (no .git) exits 0"
@@ -482,11 +450,6 @@ expect_present "$base2/skills/yggdrasil/engineering/brokk-tdd-commit/SKILL.md" \
   "AC-D2/D9: fallback keeps skills add-only (untouched historical skill kept)"
 expect_present "$base2/skills/yggdrasil/mimir/mimir-smoke-user-skill/SKILL.md" \
   "AC-D2/D9: fallback keeps the user-added skill"
-if grep -q 'user grants (smoke fixture)' "$base2/yggdrasil/custom-capabilities.yaml"; then
-  ok_msg "AC-D9: custom-capabilities.yaml preserved in fallback"
-else
-  bad_msg "AC-D9: custom-capabilities.yaml preserved in fallback"
-fi
 case "$RUN_OUT" in
   *[Cc]lone*) ok_msg "AC-D2: fallback prints the full-clone limitation notice" ;;
   *) bad_msg "AC-D2: fallback prints the full-clone limitation notice" ;;
@@ -506,7 +469,6 @@ git clone --quiet --depth 1 --no-hardlinks "file://$REPO_ROOT" "$shallow"
 cp -R "$REPO_ROOT/agents/." "$shallow/agents/"
 cp -R "$REPO_ROOT/skills/." "$shallow/skills/"
 cp -R "$REPO_ROOT/commands/." "$shallow/commands/"
-cp -R "$REPO_ROOT/config-home/." "$shallow/config-home/"
 cp "$REPO_ROOT/setup.sh" "$shallow/setup.sh"
 
 base3="$tmp/base3"

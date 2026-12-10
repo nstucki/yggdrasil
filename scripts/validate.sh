@@ -2,7 +2,7 @@
 #
 # validate.sh — Read-only structural validator for the Yggdrasil project.
 #
-# This script performs twelve structural checks against the agent, skill, and
+# This script performs eleven structural checks against the agent, skill, and
 # command definitions and reports a per-check summary plus a final PASS/FAIL verdict.
 #
 #   1. Frontmatter parse check — every agents/*.md and skills/**/SKILL.md has a
@@ -34,12 +34,7 @@
 #      anywhere under skills/) must not reference any other agent by name
 #      (case-insensitive, word-boundary match). Self-references are allowed;
 #      Odin's files and skills are exempt from this scan.
-#   6. Skill description namelessness + repo scaffold emptiness — every skills/**/SKILL.md's
-#      `description:` frontmatter field must not leak any agent name (odin, mimir, brokk,
-#      heimdall, kvasir, bragi — case-insensitive, whole-word match). Also verifies the
-#      repo's config-home/custom-capabilities.yaml and skills/shared/ remain empty (no custom tool
-#      grants or generated files in the repo).
-#   7. Invariant markers, verdict-block grammar, forbidden grammar — a
+#   6. Invariant markers, verdict-block grammar, forbidden grammar — a
 #      curated list of distinctive strings (invariant markers) must appear
 #      in agents/odin-autonomous.md to guard invariant orchestration rules
 #      against accidental drops during template edits; the fenced
@@ -50,26 +45,26 @@
 #      must stay absent from the generator sources, the generated agents,
 #      and every skill file. A missing, unreadable, or empty source file
 #      is itself a validation failure.
-#   8. Command file validation — every commands/*.md has required frontmatter
+#   7. Command file validation — every commands/*.md has required frontmatter
 #      (`description`), an `agent` field pinned to exactly
 #      `yggdrasil/odin-interactive` (the v2 path-derived ID of the installed
 #      agents/yggdrasil/odin-interactive.md — commands always target the
 #      interactive orchestrator), `subagent: false` (force the current
 #      session), no deprecated `subtask` key (clean cutover), and a non-empty
 #      template body.
-#   9. Mandatory-skill isolation from optional skills — no .md file under a
+#   8. Mandatory-skill isolation from optional skills — no .md file under a
 #      mandatory feature directory (research/, memories/, deliberation/,
 #      engineering/, architecture/, tdd/) may reference the slug of a skill that
 #      ships only with an optional agent bundle (skills/<agent>/), so mandatory
 #      skills keep working on a mandatory-only install. Both slug lists are
 #      derived at check time.
-#  10. No license texts under skills/ — no entry matching LICENSE*
+#   9. No license texts under skills/ — no entry matching LICENSE*
 #      (case-insensitive) may exist anywhere in the skills/ tree, because
 #      setup.sh copies that tree wholesale into the user's config home, which
 #      would install licensing/legal files onto every machine. Third-party
 #      license texts belong in the repo-root LICENSES/ directory, which
 #      setup.sh never copies.
-#  11. Odin permission property — the Odin preamble's permissions block must
+#  10. Odin permission property — the Odin preamble's permissions block must
 #      keep its deny-all first rule, and no file-action
 #      (read/edit/glob/grep/write) rule with effect allow or ask may appear
 #      in the preamble template or in any generated Odin file: the
@@ -79,7 +74,7 @@
 #      preamble template (the single source of all three generated Odin
 #      files) and against the generated files themselves; no second
 #      hand-synced copy of the array.
-#  12. Memory entry-schema divergence guard — the memory entry schema exists
+#  11. Memory entry-schema divergence guard — the memory entry schema exists
 #      twice inside skills/memories/brokk-memory-curation/SKILL.md: the
 #      operative frontmatter schema (§ Entry Frontmatter Schema) and the copy
 #      embedded in the README canonical template (§ README.md Canonical
@@ -164,7 +159,7 @@ rel() {
 }
 
 # Lowercase $1 — used for the case-insensitive permission-field comparisons
-# in Check 11 (action and effect names; resources stay case-sensitive because
+# in Check 10 (action and effect names; resources stay case-sensitive because
 # glob matching is).
 lower_case() {
   printf '%s' "$1" | tr '[:upper:]' '[:lower:]'
@@ -223,7 +218,6 @@ FAIL_SECTIONS=0
 FAIL_SLUG=0
 FAIL_ODIN_FRESHNESS=0
 FAIL_ISOLATION=0
-FAIL_CAPABILITIES=0
 FAIL_PARITY_MARKERS=0
 
 # The 5 required skill section headers, in their mandated order.
@@ -582,7 +576,7 @@ check_agent_freshness() {
 # word-internal occurrences such as "encoding" or "Hardcoding" do not falsely
 # match "odin". Self-references are allowed.
 # odin-* skills are exempt (the orchestrator knows the full pantheon);
-# non-agent slugs (e.g. shared skills) are not scanned.
+# non-agent slugs are not scanned.
 # ---------------------------------------------------------------------------
 SUBAGENT_NAMES='mimir brokk heimdall kvasir bragi'
 ALL_AGENT_NAMES='odin mimir brokk heimdall kvasir bragi'
@@ -637,78 +631,7 @@ check_isolation() {
 }
 
 # ---------------------------------------------------------------------------
-# CHECK 6 — Skill description namelessness (6b) + repo scaffold emptiness (6c).
-# ---------------------------------------------------------------------------
-check_capabilities() {
-  heading "Check 6: Skill description namelessness + repo scaffold emptiness"
-
-  # Check 6b: Lint — scan every skill's description frontmatter field for agent-name
-  # leaks (no agent names should appear in descriptions, as these appear in the
-  # dynamically-generated capability-inventory skill).
-  local name_leaks=0
-  while IFS= read -r -d '' skill_file; do
-    local description
-    description=$(frontmatter_value "$skill_file" "description" 2>/dev/null || true)
-    if [ -z "$description" ]; then
-      continue
-    fi
-    
-    local line_num=0
-    while IFS= read -r line || [ -n "$line" ]; do
-      line_num=$((line_num + 1))
-      
-      # Check for agent names (case-insensitive, whole-word) in the description.
-      for agent in odin mimir brokk heimdall kvasir bragi; do
-        if echo "$line" | grep -iqw "$agent"; then
-          fail_msg "$(rel "$skill_file"): description contains agent name '$agent' (must be agent-neutral) $HINT_RERUN"
-          name_leaks=$((name_leaks + 1))
-        fi
-      done
-    done <<< "$description"
-  done < <(find "$SKILLS_DIR" -name "SKILL.md" -print0 | sort -z)
-  
-  if [ "$name_leaks" -gt 0 ]; then
-    FAIL_CAPABILITIES=$((FAIL_CAPABILITIES + 1))
-  fi
-  
-  # Check 6c: Scaffold emptiness — the repo's config-home/custom-capabilities.yaml must be
-  # empty (no real custom tool grants). This prevents accidentally committing
-  # user-specific custom capabilities into the shared framework. Real custom
-  # grants live in the INSTALLED copy ($CONFIG_BASE/yggdrasil/custom-capabilities.yaml).
-  local custom_caps_file="$REPO_ROOT/config-home/custom-capabilities.yaml"
-  if [ -f "$custom_caps_file" ]; then
-    # Check if any non-comment, non-empty lines exist under custom_capabilities:.
-    # Look for "  - name:" entries (the start of a custom capability list item).
-    if grep -q "^  - name:" "$custom_caps_file"; then
-      fail_msg "$(rel "$custom_caps_file"): repo scaffold must remain empty (no custom entries)"
-      fail_msg "  Custom tool grants belong in the installed copy: \$CONFIG_BASE/yggdrasil/custom-capabilities.yaml (fix: remove the custom entries from the named file; then re-run: bash scripts/validate.sh)"
-      FAIL_CAPABILITIES=$((FAIL_CAPABILITIES + 1))
-    fi
-  fi
-  
-  # Check 6d: skills/shared/ must remain empty in the repo. Generated files like
-  # capability-inventory belong in the installed copy only ($CONFIG_BASE/skills/yggdrasil/shared/).
-  # The repo's skills/shared/ directory should contain no SKILL.md files.
-  # `|| true` keeps this exit-status neutral under `set -euo pipefail`: the
-  # directory is absent in a clean checkout, so `find` exits non-zero and
-  # pipefail would otherwise abort the script. `wc -l` still reports 0.
-  local shared_skills_count
-  shared_skills_count=$(find "$SKILLS_DIR/shared" -name "SKILL.md" 2>/dev/null | wc -l || true)
-  if [ "$shared_skills_count" -gt 0 ]; then
-    fail_msg "$(rel "$SKILLS_DIR/shared"): must remain empty (no generated skills in repo)"
-    fail_msg "  Generated files like capability-inventory belong in the installed copy: \$CONFIG_BASE/skills/yggdrasil/shared/ (fix: delete the generated files from the named directory; then re-run: bash scripts/validate.sh)"
-    FAIL_CAPABILITIES=$((FAIL_CAPABILITIES + 1))
-  fi
-  
-  if [ "$FAIL_CAPABILITIES" -eq 0 ]; then
-    pass_msg "skill descriptions are nameless; repo scaffold is empty"
-  else
-    info_msg "${C_RED}${FAIL_CAPABILITIES} capability issue(s)${C_RESET}"
-  fi
-}
-
-# ---------------------------------------------------------------------------
-# CHECK 7 — Invariant markers, verdict-block grammar, forbidden grammar.
+# CHECK 6 — Invariant markers, verdict-block grammar, forbidden grammar.
 #
 # Verifies that a curated list of distinctive, fixed strings (invariant markers)
 # appear in agents/odin-autonomous.md (the other two Odin files are covered
@@ -735,7 +658,7 @@ check_capabilities() {
 # unreadable, or empty source file is itself a validation failure.
 # ---------------------------------------------------------------------------
 check_parity_markers() {
-  heading "Check 7: Invariant markers (Odin doctrine, verdict block, forbidden grammar)"
+  heading "Check 6: Invariant markers (Odin doctrine, verdict block, forbidden grammar)"
 
   local odin_file="$AGENTS_DIR/odin-autonomous.md"
   
@@ -1131,7 +1054,7 @@ check_parity_markers() {
 }
 
 # ---------------------------------------------------------------------------
-# CHECK 8 — Command file validation.
+# CHECK 7 — Command file validation.
 #
 # Verifies that command files in commands/*.md have:
 # (a) Required frontmatter present (`description` at minimum).
@@ -1148,7 +1071,7 @@ FAIL_COMMANDS=0
 COMMANDS_DIR="$REPO_ROOT/commands"
 
 check_commands() {
-  heading "Check 8: Command file validation (commands/*.md)"
+  heading "Check 7: Command file validation (commands/*.md)"
 
   # If commands directory doesn't exist, that's OK (not an error).
   if [ ! -d "$COMMANDS_DIR" ]; then
@@ -1226,7 +1149,7 @@ check_commands() {
 }
 
 # ---------------------------------------------------------------------------
-# CHECK 9 — Mandatory-skill isolation from optional skills.
+# CHECK 8 — Mandatory-skill isolation from optional skills.
 #
 # Skills in the mandatory feature directories are installed unconditionally, so
 # they must be complete on a mandatory-only install. Referencing a skill that
@@ -1239,9 +1162,9 @@ check_commands() {
 # so new, renamed, or removed skills are picked up automatically:
 #   * mandatory feature directories come from MANDATORY_SKILL_DIRS (mirroring
 #     setup.sh);
-#   * optional roots are every skills/*/ directory that is neither a mandatory
-#     feature directory nor the shared/ scaffold, and the optional slugs are
-#     the skill directories inside them.
+#   * optional roots are every skills/*/ directory that is not a mandatory
+#     feature directory, and the optional slugs are the skill directories
+#     inside them.
 #
 # Allowed by construction: a mandatory skill's own slug and any mandatory ->
 # mandatory cross-reference, because only optional slugs are ever searched for.
@@ -1255,7 +1178,7 @@ FAIL_MANDATORY_ISOLATION=0
 
 # The mandatory feature directories — mirrors MANDATORY_SKILL_DIRS in setup.sh.
 # Keep the two in sync. Every other skills/*/ root is optional: an agent bundle
-# (skills/<agent>/) the user may decline, or the shared/ scaffold.
+# (skills/<agent>/) the user may decline.
 MANDATORY_SKILL_DIRS='research memories deliberation engineering architecture tdd orchestration'
 
 # Is $1 the name of a mandatory feature directory?
@@ -1279,13 +1202,12 @@ mandatory_skill_slugs() {
 }
 
 # Print the slug of every skill directory under an optional root — any
-# skills/*/ that is neither a mandatory feature directory nor shared/.
+# skills/*/ that is not a mandatory feature directory.
 optional_skill_slugs() {
   local root rootname dir
   for root in "$SKILLS_DIR"/*/; do
     [ -d "$root" ] || continue
     rootname=$(basename "$root")
-    [ "$rootname" = "shared" ] && continue
     is_mandatory_skill_dir "$rootname" && continue
     for dir in "$root"*/; do
       [ -d "$dir" ] || continue
@@ -1305,7 +1227,7 @@ mandatory_skill_md_files() {
 }
 
 check_mandatory_isolation() {
-  heading "Check 9: Mandatory-skill isolation from optional skills"
+  heading "Check 8: Mandatory-skill isolation from optional skills"
 
   local mandatory_slugs optional_slugs search_slugs slug
   mandatory_slugs=$(mandatory_skill_slugs)
@@ -1356,7 +1278,7 @@ EOF
 }
 
 # ---------------------------------------------------------------------------
-# CHECK 10 — No license texts under skills/.
+# CHECK 9 — No license texts under skills/.
 #
 # setup.sh copies the whole skills/ tree into the user's config home with no
 # filename filtering, so any LICENSE file placed there is installed onto every
@@ -1370,7 +1292,7 @@ EOF
 FAIL_SKILLS_LICENSE=0
 
 check_skills_license() {
-  heading "Check 10: No license texts under skills/"
+  heading "Check 9: No license texts under skills/"
 
   local file
   while IFS= read -r -d '' file; do
@@ -1386,7 +1308,7 @@ check_skills_license() {
 }
 
 # ---------------------------------------------------------------------------
-# CHECK 11 — Odin permission property (no file tools).
+# CHECK 10 — Odin permission property (no file tools).
 #
 # Odin's permission array is deny-all-first with no file-action exceptions:
 # the orchestrator holds no file tools by design — its role boundaries
@@ -1411,7 +1333,7 @@ check_skills_license() {
 FAIL_ODIN_PERMISSIONS=0
 
 check_odin_permissions() {
-  heading "Check 11: Odin permission property (no file tools)"
+  heading "Check 10: Odin permission property (no file tools)"
 
   local preamble="$SCRIPT_DIR/odin-generator/preamble.template.md"
   local hint
@@ -1494,7 +1416,7 @@ check_odin_permissions() {
 }
 
 # ---------------------------------------------------------------------------
-# CHECK 12 — Memory entry-schema divergence guard.
+# CHECK 11 — Memory entry-schema divergence guard.
 #
 # The memory entry schema exists twice inside the memory-curation skill: the
 # operative frontmatter schema and the copy embedded in the README canonical
@@ -1510,7 +1432,7 @@ check_odin_permissions() {
 FAIL_MEMORY_SCHEMA=0
 
 check_memory_schema() {
-  heading "Check 12: Memory entry-schema divergence guard"
+  heading "Check 11: Memory entry-schema divergence guard"
 
   local skill="$SKILLS_DIR/memories/brokk-memory-curation/SKILL.md"
 
@@ -1591,8 +1513,6 @@ main() {
   printf '\n'
   check_isolation
   printf '\n'
-  check_capabilities
-  printf '\n'
   check_parity_markers
   printf '\n'
   check_commands
@@ -1607,7 +1527,7 @@ main() {
   printf '\n'
 
   # ---- Final summary -------------------------------------------------------
-  local total=$((FAIL_FRONTMATTER + FAIL_SECTIONS + FAIL_SLUG + FAIL_ODIN_FRESHNESS + FAIL_ISOLATION + FAIL_CAPABILITIES + FAIL_PARITY_MARKERS + FAIL_COMMANDS + FAIL_MANDATORY_ISOLATION + FAIL_SKILLS_LICENSE + FAIL_ODIN_PERMISSIONS + FAIL_MEMORY_SCHEMA))
+  local total=$((FAIL_FRONTMATTER + FAIL_SECTIONS + FAIL_SLUG + FAIL_ODIN_FRESHNESS + FAIL_ISOLATION + FAIL_PARITY_MARKERS + FAIL_COMMANDS + FAIL_MANDATORY_ISOLATION + FAIL_SKILLS_LICENSE + FAIL_ODIN_PERMISSIONS + FAIL_MEMORY_SCHEMA))
 
   heading "Summary"
   printf '  %-34s %s\n' "Frontmatter parse:"        "$(fmt_count "$FAIL_FRONTMATTER")"
@@ -1615,7 +1535,6 @@ main() {
   printf '  %-34s %s\n' "Slug/name match:"          "$(fmt_count "$FAIL_SLUG")"
   printf '  %-34s %s\n' "Agent freshness:"          "$(fmt_count "$FAIL_ODIN_FRESHNESS")"
   printf '  %-34s %s\n' "Subagent isolation:"       "$(fmt_count "$FAIL_ISOLATION")"
-  printf '  %-34s %s\n' "Capability mirror:"        "$(fmt_count "$FAIL_CAPABILITIES")"
   printf '  %-34s %s\n' "Parity markers:"           "$(fmt_count "$FAIL_PARITY_MARKERS")"
   printf '  %-34s %s\n' "Command files:"            "$(fmt_count "$FAIL_COMMANDS")"
   printf '  %-34s %s\n' "Mandatory-skill isolation:" "$(fmt_count "$FAIL_MANDATORY_ISOLATION")"

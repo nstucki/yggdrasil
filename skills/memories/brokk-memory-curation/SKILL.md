@@ -88,7 +88,7 @@ When tasked to delete entries from the knowledge base:
 
 Every entry must include the following YAML frontmatter (in this order):
 
-> **Maintainer note:** Any future schema change must update both copies in the same edit — this operative schema and the copy embedded in the README canonical template (§ README.md Canonical Template → Frontmatter Schema, below). The validator's memory-schema divergence guard (Check 12) fails on any divergence between the two, so a forgotten second edit cannot pass silently.
+> **Maintainer note:** Any future schema change must update both copies in the same edit — this operative schema and the copy embedded in the README canonical template (§ README.md Canonical Template → Frontmatter Schema, below). The validator's memory-schema divergence guard (Check 11) fails on any divergence between the two, so a forgotten second edit cannot pass silently.
 
 ```yaml
 ---

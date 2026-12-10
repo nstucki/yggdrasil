@@ -52,9 +52,6 @@ jobs:
       - name: Smoke test - subagent generator
         run: bash scripts/ci-smoke-subagent-generator.sh
 
-      - name: Smoke test - capability generator
-        run: bash scripts/ci-smoke-generator.sh
-
       # Clean-replace installer behavioral test. setup.sh decides deletion
       # ownership from HEAD-reachable history, so the default shallow
       # checkout must be deepened first; the fallback paths are simulated
@@ -71,8 +68,8 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      # AC-4, AC-5, AC-6: every .sh file in the tree - scripts/, the repo root
-      # (setup.sh) and config-home/. --severity=warning is the ratified
+      # AC-4, AC-5, AC-6: every .sh file in the tree - scripts/ and the repo
+      # root (setup.sh). --severity=warning is the ratified
       # decision (open question 5): the build fails on warnings as well as
       # errors, not on errors alone.
       - name: Lint shell scripts (shellcheck)
@@ -92,7 +89,7 @@ jobs:
         run: markdownlint --ignore node_modules '**/*.md'
 
       # AC-10, AC-11, AC-12: rule selection is in .yamllint. Scanning '.'
-      # covers config-home/custom-capabilities.yaml and this workflow itself.
+      # covers this workflow itself.
       - name: Lint YAML (yamllint)
         run: yamllint --format github .
 

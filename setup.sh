@@ -163,15 +163,11 @@ fi
 SRC_AGENTS="${SCRIPT_DIR}/agents"
 SRC_SKILLS="${SCRIPT_DIR}/skills"
 SRC_COMMANDS="${SCRIPT_DIR}/commands/yggdrasil"
-SRC_GENERATOR="${SCRIPT_DIR}/config-home/generate-capabilities.sh"
 
 DST_BASE="$CONFIG_BASE"
 DST_AGENTS="${DST_BASE}/agents/yggdrasil"
 DST_SKILLS="${DST_BASE}/skills/yggdrasil"
 DST_COMMANDS="${DST_BASE}/commands/yggdrasil"
-DST_CONFIG_HOME="${DST_BASE}/yggdrasil"
-DST_CUSTOM_CAPS="${DST_CONFIG_HOME}/custom-capabilities.yaml"
-DST_GENERATOR="${DST_CONFIG_HOME}/generate-capabilities.sh"
 
 # Mandatory skill folders: everything inside installs unconditionally — the
 # always-installed commands and Odin's workflow/memory mechanisms depend on
@@ -192,13 +188,6 @@ for feature in $MANDATORY_SKILL_DIRS; do
     if [ ! -d "${SRC_SKILLS}/${feature}" ]; then
         err "Mandatory skill folder not found: ${SRC_SKILLS}/${feature}"
         err "The checkout looks incomplete or corrupted."
-        exit 1
-    fi
-done
-for f in "$SRC_GENERATOR" "${SCRIPT_DIR}/config-home/custom-capabilities.yaml"; do
-    if [ ! -f "$f" ]; then
-        err "Source file not found: ${f}"
-        err "Run this script from the Yggdrasil repository root."
         exit 1
     fi
 done
@@ -271,7 +260,7 @@ fi
 
 # Logical paths are compared (symlinks not resolved), so stow/yadm-managed
 # config dirs are accepted.
-if [ -z "$DST_BASE" ] || [ -z "$DST_AGENTS" ] || [ -z "$DST_SKILLS" ] || [ -z "$DST_COMMANDS" ] || [ -z "$DST_CONFIG_HOME" ]; then
+if [ -z "$DST_BASE" ] || [ -z "$DST_AGENTS" ] || [ -z "$DST_SKILLS" ] || [ -z "$DST_COMMANDS" ]; then
     err "Refusing to install: computed destination paths are empty."
     err "Check that HOME is set correctly (HOME=\"${HOME:-}\")."
     exit 1
@@ -288,10 +277,6 @@ esac
 case "$DST_COMMANDS" in
     "${DST_BASE}"/commands/yggdrasil) ;;
     *) err "Refusing to install commands outside the expected location: ${DST_COMMANDS}"; exit 1 ;;
-esac
-case "$DST_CONFIG_HOME" in
-    "${DST_BASE}"/yggdrasil) ;;
-    *) err "Refusing to install outside the yggdrasil namespace: ${DST_CONFIG_HOME}"; exit 1 ;;
 esac
 
 # ── Reconcile: remove stale files from older installs ────────────────────────
@@ -330,9 +315,7 @@ list_source_files() {
 }
 
 # The incoming set N: everything this run writes, as destination-relative
-# paths. The generated capability inventory is a fixed member of N, so it is
-# never a deletion candidate; custom-capabilities.yaml lives outside the
-# managed trees and is never a candidate either.
+# paths.
 {
     list_source_files "$SRC_AGENTS" "agents/yggdrasil"
     for feature in $MANDATORY_SKILL_DIRS; do
@@ -349,7 +332,6 @@ list_source_files() {
         done
     fi
     list_source_files "$SRC_COMMANDS" "commands/yggdrasil"
-    printf '%s\n' "skills/yggdrasil/shared/capability-inventory/SKILL.md"
 } | LC_ALL=C sort -u > "$INCOMING_FILE"
 
 # History preflight: usable iff this is a git checkout with full (non-shallow)
@@ -552,38 +534,6 @@ info "Copying commands to ${DST_COMMANDS}…"
 cp -R "${SRC_COMMANDS}/." "$DST_COMMANDS/"
 ok "Commands installed."
 
-# ── Install generator and custom-capabilities scaffold ──────────────────────
-
-info "Creating config home directory…"
-mkdir -p "$DST_CONFIG_HOME"
-
-info "Installing capability generator…"
-cp "$SRC_GENERATOR" "$DST_GENERATOR"
-chmod +x "$DST_GENERATOR"
-ok "Generator installed to ${DST_GENERATOR}."
-
-# First install only — never overwrite the user's custom tool grants.
-if [ ! -f "$DST_CUSTOM_CAPS" ]; then
-    info "Creating custom-capabilities scaffold…"
-    cp "${SCRIPT_DIR}/config-home/custom-capabilities.yaml" "$DST_CUSTOM_CAPS"
-    ok "Custom capabilities scaffold created at ${DST_CUSTOM_CAPS}."
-else
-    ok "Custom capabilities file already exists (preserved: ${DST_CUSTOM_CAPS})."
-fi
-
-# ── Regenerate the capability mirror ────────────────────────────────────────
-
-# Runs on every install so the inventory reflects this upgrade and any custom
-# capabilities. Failure is fatal — a missing inventory silently breaks planning.
-info "Regenerating capability mirror…"
-if "$DST_GENERATOR" --config-base "$DST_BASE" >/dev/null 2>&1; then
-    ok "Capability mirror regenerated."
-else
-    err "Failed to regenerate capability mirror (skills were installed but inventory could not be created)."
-    err "Run manually to diagnose: ${DST_GENERATOR} --config-base ${DST_BASE}"
-    exit 1
-fi
-
 # ── Summary ─────────────────────────────────────────────────────────────────
 
 printf "\n"
@@ -595,5 +545,3 @@ if [ "$COPY_SKILLS" = true ]; then
 else
     printf "    Skills → %s (mandatory only; optional skipped)\n" "$DST_SKILLS"
 fi
-printf "    Config home → %s\n" "$DST_CONFIG_HOME"
-printf "    Generator → ${DST_GENERATOR}\n"

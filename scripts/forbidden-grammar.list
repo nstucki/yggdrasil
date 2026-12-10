@@ -1,7 +1,7 @@
 # Forbidden internal-verdict grammar — the single source (ADR-0005).
 #
 # One literal per line; lines starting with '#' are comments and are
-# ignored. scripts/validate.sh (Check 7) reads this file at run time and
+# ignored. scripts/validate.sh (Check 6) reads this file at run time and
 # fails validation when any literal appears in the Odin generator sources,
 # the generated Odin agents, or any skills/*/*/SKILL.md — and also when
 # this file is missing, unreadable, or holds no literals. Never copy this

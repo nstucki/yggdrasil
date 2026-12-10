@@ -18,7 +18,7 @@ The name is drawn from the immense ash tree of Norse mythology at the center of 
 - **Review built in.** Every Brokk (implementer) output is reviewed by Heimdall before it is considered final. No agent reviews its own output.
 - **A Final Review Gate** validates the assembled Deliverable against your original request before anything reaches you.
 - **Persistent knowledge base.** A source-cited Yggdrasil Memory (`.yggdrasil-memory/`) persists findings across task lifecycles.
-- **Extensible.** Grant custom tools and MCPs to any specialist; add `odin-*` skills. Curated starter skills ship by default and are meant to be adapted.
+- **Extensible.** Grant tools and MCPs to any specialist; add `odin-*` skills. Curated starter skills ship by default and are meant to be adapted.
 
 ## The Pantheon
 
@@ -111,15 +111,6 @@ You'll be prompted for two choices: whether to copy the curated optional skills 
 
 - **Agents** → `~/.config/opencode/agents/yggdrasil/`
 - **Commands** → `~/.config/opencode/commands/yggdrasil/`
-- **Capability generator** → `~/.config/opencode/yggdrasil/generate-capabilities.sh`
-
-*Created once, preserved on upgrades:*
-
-- **Custom-capabilities scaffold** → `~/.config/opencode/yggdrasil/custom-capabilities.yaml` (first install only; never overwritten on upgrades)
-
-*Generated at install time (not repo-committed):*
-
-- **Capability inventory** → `~/.config/opencode/skills/yggdrasil/shared/capability-inventory/SKILL.md` (regenerated automatically on every install)
 
 **Skills installed:**
 
@@ -269,13 +260,13 @@ The full Yggdrasil Memory convention — promotion pipeline, dream consolidation
 
 ## Extending Yggdrasil with Tools & Skills
 
-> ⚠️ **After installation, do not edit files in this repository.** All customization (new skills, tool grants, capability registry) happens in the installed location (`~/.config/opencode/skills/yggdrasil/`, `~/.config/opencode/agents/yggdrasil/`, etc.). The repo is only used for framework upgrades. Changes made to the repo after install will be lost on the next upgrade.
+> ⚠️ **After installation, do not edit files in this repository.** All customization (new skills, tool grants) happens in the installed location (`~/.config/opencode/skills/yggdrasil/`, `~/.config/opencode/agents/yggdrasil/`, etc.). The repo is only used for framework upgrades. Changes made to the repo after install will be lost on the next upgrade.
 
-The repo is only needed for the initial install and framework upgrades — keep a full (non-shallow) clone of it: upgrades decide which stale files to remove by reading the checkout's git history, and without that history the cleanup degrades to `agents/` and `commands/` only (the installer prints a notice when this happens). Locally modified installed files are overwritten on every upgrade with no backup copies, so keep your config directory under its own version control. Once installed, all extension happens in the installed location, via two paths that end in the same regeneration step: **add a new skill** to a specialist (a Markdown file), or **grant a new tool** to a specialist (a permission + registry entry). Both feed the same generator and surface in the same capability inventory.
+The repo is only needed for the initial install and framework upgrades — keep a full (non-shallow) clone of it: upgrades decide which stale files to remove by reading the checkout's git history, and without that history the cleanup degrades to `agents/` and `commands/` only (the installer prints a notice when this happens). Locally modified installed files are overwritten on every upgrade with no backup copies, so keep your config directory under its own version control. Once installed, all extension happens in the installed location, via two paths: **add a new skill** to a specialist (a Markdown file), or **grant a new tool** to a specialist (a permission rule in the agent definition).
 
 ### Add a New Skill to a Specialist
 
-Specialist skills (Mimir, Brokk, Heimdall, Kvasir, Bragi) are plain Markdown files discovered from the installed skills tree — no agent definition edits are needed; each specialist's permission allowlist already admits any skill matching its own prefix (e.g., `brokk-*`). Unlike Odin's skills, they are **not** picked up by planning automatically: after adding one, you must regenerate the capability inventory, or Odin and Kvasir will not know it exists.
+Specialist skills (Mimir, Brokk, Heimdall, Kvasir, Bragi) are plain Markdown files discovered from the installed skills tree — no agent definition edits are needed; each specialist's permission allowlist already admits any skill matching its own prefix (e.g., `brokk-*`). Planning routes by role: Odin briefs goals and acceptance criteria, never skill or tool names, and each specialist autonomously holds, chooses, and loads its own skills.
 
 1. **Create the skill file** in the installed skills tree:
 
@@ -298,16 +289,6 @@ Specialist skills (Mimir, Brokk, Heimdall, Kvasir, Bragi) are plain Markdown fil
 
    If you do choose to follow the shipped convention — for consistency with the shipped set, or because you intend to contribute the skill back to the framework — then those five sections are a floor, not a ceiling. A skill **may** add further top-level sections when its domain genuinely calls for them — for example a `## Boundaries` section making operating limits explicit, or an `## Output Contract` section defining a structured handoff to the next step — provided all five mandatory sections remain present and keep their required relative order. Add such sections only when they carry real instruction; they are not a place for filler.
 
-2. **Regenerate the capability mirror**:
-
-   ```bash
-   $CONFIG_BASE/yggdrasil/generate-capabilities.sh
-   ```
-
-   This harvests the new skill's frontmatter into `$CONFIG_BASE/skills/yggdrasil/shared/capability-inventory/SKILL.md`, making it visible to Odin and Kvasir. **This step is required — nothing regenerates it for you** — a skill added without regeneration is invisible to planning. You can check for drift first by appending `--check` to the same generator command: it exits 0 when the installed inventory is fresh and non-zero with a drift report when the installed tree has moved on (or the inventory is missing). (`setup.sh` reruns the generator on every install and upgrade, so fresh installs are always current.)
-
-For example, `$CONFIG_BASE/skills/yggdrasil/brokk/brokk-shell-scripting/SKILL.md` (frontmatter `name: brokk-shell-scripting`) appears in the inventory under **implementer** as `shell-scripting` after regeneration.
-
 ### Grant a New Tool to a Specialist
 
 1. **Grant the tool** in the installed agent definition file:
@@ -326,42 +307,7 @@ For example, `$CONFIG_BASE/skills/yggdrasil/brokk/brokk-shell-scripting/SKILL.md
 
    (Rule order matters — the last matching rule wins; keep the deny-all first rule and add the new allow after it.)
 
-2. **Register the capability** in the installed custom-capabilities file:
-
-   ```bash
-   $CONFIG_BASE/yggdrasil/custom-capabilities.yaml
-   ```
-
-   ```yaml
-   custom_capabilities:
-     - name: <capability-slug>
-       role: <researcher|implementer|reviewer|strategist|communicator>
-       summary: <one-line, role-phrased description>
-   ```
-
-3. **Regenerate the capability mirror**:
-
-   ```bash
-   $CONFIG_BASE/yggdrasil/generate-capabilities.sh
-   ```
-
-   This updates `$CONFIG_BASE/skills/yggdrasil/shared/capability-inventory/SKILL.md`, making the new capability visible to both Odin and Kvasir immediately.
-
-### Built-In Capability Inventory
-
-Both Odin and Kvasir maintain awareness of all available capabilities — built-in skills plus custom-granted tools — by independently loading the same **`capability-inventory` skill** at the start of task execution/planning. No relay, copying, or curation needed — both agents load the same source directly via name-based discovery.
-
-The inventory is assembled from two sources: **built-in skills** (harvested automatically from agent and skill frontmatter) and **custom capabilities** (read from `custom-capabilities.yaml`). The generator is created at install time and can be re-run after adding custom tools. Custom tool grants are managed post-install in `$CONFIG_BASE/yggdrasil/custom-capabilities.yaml` and `$CONFIG_BASE/agents/yggdrasil/`, never in the repo.
-
-**When to regenerate the capability inventory:**
-
-After you add a new skill or grant a new tool to a specialist, you must regenerate the inventory so Odin and Kvasir know about it:
-
-```bash
-$CONFIG_BASE/yggdrasil/generate-capabilities.sh
-```
-
-This is a one-line command that harvests all skill frontmatter and custom capabilities into a single `capability-inventory/SKILL.md` file. Without regeneration, your new skill or tool will be invisible to planning and task execution. To check for staleness without regenerating anything, run the same generator with `--check` — it exits 0 when the installed inventory matches the current tree, and non-zero with a drift report (or a missing-inventory report) otherwise. Detection is its whole job: nothing regenerates automatically and no session hooks exist — regeneration stays your explicit act. (`setup.sh` automatically regenerates the inventory on every install and upgrade, so fresh installs are always current.)
+That is the whole grant: the specialist's session sees its permitted tools directly, so the grant takes effect with no further step.
 
 ### Deliberation Council
 
