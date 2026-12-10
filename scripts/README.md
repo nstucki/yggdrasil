@@ -66,7 +66,7 @@ Generates the five subagent files (bragi, brokk, heimdall, kvasir, mimir) from p
 
 **Script:** `validate.sh`
 
-Read-only structural validator that performs eleven checks:
+Read-only structural validator that performs ten checks:
 
 1. **Frontmatter parse** — Agent and skill files have well-formed YAML frontmatter; agents are opencode v2-native (`description` required, explicit `mode`, a non-empty `permissions` rule array, no deprecated v1 keys such as `name`, `temperature`, or `permission`); Odin `subagent` rules must reference namespaced `yggdrasil/…` IDs; skills keep `name` + `description`
 2. **Required skill sections** — Skills contain the 5 required sections in correct order
@@ -75,10 +75,9 @@ Read-only structural validator that performs eleven checks:
 5. **Subagent isolation** — Subagent prompts and skills don't reference other agents by name
 6. **Invariant markers (Odin doctrine, verdict block, forbidden grammar)** — Odin agent files contain invariant orchestration markers; the fenced `yggdrasil-verdict` block grammar is pinned in the Heimdall workflow template (its single definition site); and the forbidden internal-verdict grammar literals — read at run time from `scripts/forbidden-grammar.list`, their single source — must stay absent from the generator sources, the generated agents, and every skill file
 7. **Command files** — Command definitions have valid frontmatter (`agent` pinned to exactly `yggdrasil/odin-interactive`, `subagent: false`, no deprecated `subtask` key) and a non-empty template body
-8. **Mandatory-skill isolation** — No skill under a mandatory feature directory references the slug of a skill that ships only with an optional agent bundle
-9. **No license texts under skills/** — license files live in the repo-root `LICENSES/` directory, which `setup.sh` never copies
-10. **Odin permission property** — the Odin preamble keeps its deny-all first rule, and no file-action (`read`/`edit`/`glob`/`grep`/`write`) rule with effect `allow` or `ask` may appear in the preamble template or in any generated Odin file: the orchestrator holds no file tools by design, so any such rule — any resource, allow or `ask` alike — fails, and the empty file-tool surface cannot silently reappear or widen
-11. **Memory entry-schema divergence guard** — the memory-curation skill's two ```yaml schema blocks are both structurally required and must be identical; a missing or extra block, an unterminated fence, or any difference between the two copies fails
+8. **No license texts under skills/** — license files live in the repo-root `LICENSES/` directory, which `setup.sh` never copies
+9. **Odin permission property** — the Odin preamble keeps its deny-all first rule, and no file-action (`read`/`edit`/`glob`/`grep`/`write`) rule with effect `allow` or `ask` may appear in the preamble template or in any generated Odin file: the orchestrator holds no file tools by design, so any such rule — any resource, allow or `ask` alike — fails, and the empty file-tool surface cannot silently reappear or widen
+10. **Memory entry-schema divergence guard** — the memory-curation skill's two ```yaml schema blocks are both structurally required and must be identical; a missing or extra block, an unterminated fence, or any difference between the two copies fails
 
 **Usage:**
 ```bash

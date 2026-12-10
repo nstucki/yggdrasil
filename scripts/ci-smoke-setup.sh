@@ -125,13 +125,18 @@ echo ""
 echo "Scenario 0 — non-tty gating and CLI exit codes (AC-D7):"
 
 base0="$tmp/base0"
-mkdir -p "$base0"
+# The merge/overwrite prompt is the sentinel prompt: a pre-existing file in
+# the target makes setup.sh want to ask before replacing, and non-tty stdin
+# without -y must abort the run before any write.
+mkdir -p "$base0/agents/yggdrasil"
+printf 'pre-existing file (smoke fixture)\n' > "$base0/agents/yggdrasil/sentinel.md"
 run_setup "$SETUP" -c "$base0"
 expect_rc 1 "$RUN_RC" "AC-D7: non-tty stdin without -y exits 1"
-if [ -n "$(ls -A "$base0" 2>/dev/null)" ]; then
-  bad_msg "AC-D7: the gate fires before any write (base left untouched)"
-else
+base0_files=$(find "$base0" -type f | wc -l)
+if [ "$base0_files" -eq 1 ]; then
   ok_msg "AC-D7: the gate fires before any write (base left untouched)"
+else
+  bad_msg "AC-D7: the gate fires before any write (base left untouched)"
 fi
 run_setup "$SETUP" --definitely-not-an-option -c "$base0"
 expect_rc 2 "$RUN_RC" "AC-D7: unknown option still exits 2"
@@ -227,14 +232,18 @@ printf '\nuser customization (smoke fixture)\n' >> "$diverged"
 # (retired agent agents/eitri.md, final blob at d7cc5607^).
 plant_blob f8571723c882c2ed47749d76cf8e2cfb75c6ab4c "$base1/agents/yggdrasil/eitri.md"
 
-# Untouched historical artifact at a retired SLUG under a live feature
-# directory — skills/bragi still ships bragi-question-formulation,
-# bragi-presentation-structuring and bragi-tradeoff-communication; only the
-# slug bragi-council-adversary is retired (its successor lives under
-# skills/deliberation/). Pins deletion of the artifact plus pruning of the
-# emptied slug directory, while the live feature dir must survive.
+# Untouched historical artifact at a retired SLUG path — bragi-council-adversary
+# once shipped under skills/bragi/ (its successor lives under skills/deliberation/).
+# Pins deletion of the artifact plus pruning of the emptied slug directory.
 plant_blob 7b51b91f2025088219e8a7dbcb3a80c48d2377ee \
   "$base1/skills/yggdrasil/bragi/bragi-council-adversary/SKILL.md"
+
+# Prior-install cleanup: an installed copy of a skill that no longer ships
+# (final historical blob bcbfd997, last shipped at 4cf028a4) must be removed
+# by the reconcile's staleness rule — ever shipped at the mapped repo path
+# AND byte-identical to a historical blob of that path.
+plant_blob bcbfd9972477c49fb66be1742964a508e4d45ec2 \
+  "$base1/skills/yggdrasil/heimdall/heimdall-code-review/SKILL.md"
 
 # User-authored never-shipped skill inside the managed tree (the documented
 # customization location).
@@ -292,8 +301,12 @@ expect_absent "$base1/skills/yggdrasil/bragi/bragi-council-adversary/SKILL.md" \
   "AC-D1: untouched artifact at retired slug path skills/bragi/bragi-council-adversary deleted"
 expect_absent "$base1/skills/yggdrasil/bragi/bragi-council-adversary" \
   "AC-D1: emptied retired slug dir bragi-council-adversary pruned"
-expect_present "$base1/skills/yggdrasil/bragi/bragi-question-formulation/SKILL.md" \
-  "AC-D1: live feature dir bragi/ survives beside the prune (shipped skills intact)"
+expect_absent "$base1/skills/yggdrasil/heimdall/heimdall-code-review/SKILL.md" \
+  "AC-D1: prior-install copy of a no-longer-shipped skill removed by the reconcile"
+expect_absent "$base1/skills/yggdrasil/heimdall" \
+  "AC-D1: emptied root dir heimdall/ pruned"
+expect_present "$base1/skills/yggdrasil/engineering/bragi-business-analysis/SKILL.md" \
+  "AC-D1: live feature-dir skills survive beside the prune (shipped skills intact)"
 
 expect_present "$diverged" \
   "AC-D1/D9: user-authored diverged file at retired path odin-tdd-workflow kept"

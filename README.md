@@ -103,7 +103,7 @@ Patterns can be combined, repeated, or reordered as the task demands — for exa
 ./setup.sh
 ```
 
-You'll be prompted for two choices: whether to copy the curated optional skills (default: yes), and whether to proceed when the target directories already contain files (default: skip). The install is a clean replacement: same-named Yggdrasil files are overwritten in place with no backup copies (your config directory's own version control is the recovery surface), stale files left behind by older Yggdrasil versions are removed automatically, and files you added or modified yourself are preserved. Pass `-y` to skip both prompts for CI or `curl ... | bash` installs, or `--dry-run` to list what an install would remove without changing anything.
+You'll be prompted to proceed when the target directories already contain files (default: skip). The install is a clean replacement: same-named Yggdrasil files are overwritten in place with no backup copies (your config directory's own version control is the recovery surface), stale files left behind by older Yggdrasil versions are removed automatically, and files you added or modified yourself are preserved. Pass `-y` to skip the prompt for CI or `curl ... | bash` installs, or `--dry-run` to list what an install would remove without changing anything.
 
 **What gets installed:**
 
@@ -114,7 +114,7 @@ You'll be prompted for two choices: whether to copy the curated optional skills 
 
 **Skills installed:**
 
-Required (always installed, regardless of the prompt — Odin's workflow and Yggdrasil Memory mechanisms depend on them):
+Odin's workflow and Yggdrasil Memory mechanisms depend on these skills, so they always install with the framework:
 
 - **Memory skills** (`odin-memory-system`, `brokk-memory-curation`) → `~/.config/opencode/skills/yggdrasil/memories/`
 - **Deliberation skills** (`odin-deliberation-council` and the six `bragi-council-deliberation-*` perspective skills) → `~/.config/opencode/skills/yggdrasil/deliberation/`
@@ -122,10 +122,7 @@ Required (always installed, regardless of the prompt — Odin's workflow and Ygg
 - **Architecture skills** (`odin-architecture-workflow`, `mimir-architecture-context`, `kvasir-software-architecture`, `heimdall-architecture-review`, `brokk-architecture-persistence`) → `~/.config/opencode/skills/yggdrasil/architecture/`
 - **Engineering skills** (`odin-engineering-workflow`, `bragi-business-analysis`) → `~/.config/opencode/skills/yggdrasil/engineering/`
 - **TDD skills** (`odin-tdd-workflow`, `mimir-tdd-context`, `kvasir-tdd-planning`, `brokk-test-driven-development`, `brokk-tdd-commit`, `heimdall-tdd-review`) → `~/.config/opencode/skills/yggdrasil/tdd/`
-
-Optional (the curated starter skills, installed only if accepted at the prompt):
-
-- **Optional skills** → `~/.config/opencode/skills/yggdrasil/<agent>/` subdirectories (see [Optional Skills](#optional-skills) below)
+- **Orchestration skills** (`odin-orchestration-patterns`, `odin-session-reuse`, `odin-failed-review-classification`, `odin-mid-execution-consultation`) → `~/.config/opencode/skills/yggdrasil/orchestration/`
 
 ### Advanced installation
 
@@ -143,24 +140,20 @@ OPENCODE_CONFIG_BASE=/custom/path ./setup.sh -y
 
 The path supports `~` expansion (e.g., `~/my-opencode-config`).
 
-#### Optional Skills
-
-Yggdrasil ships with a curated set of optional skills. **These are starting points, not prescriptions** — each is a Markdown file installed into the respective agent subdirectory under the installed `skills/yggdrasil/` tree. Review, modify, and extend them to match your team's workflows. Remove what you don't need, adjust what you do, and add your own. (Installed only if you accept the "Copy optional skills?" prompt at install time.)
-
-**Directory structure:**
+#### Installed skills directory structure
 
 ```text
 ~/.config/opencode/skills/yggdrasil/
-├── research/                          # Mandatory skills
+├── research/
 │   ├── odin-research-workflow/
 │   ├── kvasir-research-decomposition/
 │   ├── mimir-research-convention/
 │   ├── heimdall-research-review/
 │   └── bragi-research-report/
-├── memories/                          # Mandatory skills
+├── memories/
 │   ├── odin-memory-system/
 │   └── brokk-memory-curation/
-├── deliberation/                      # Mandatory skills
+├── deliberation/
 │   ├── odin-deliberation-council/
 │   ├── bragi-council-deliberation-foundations/
 │   ├── bragi-council-deliberation-systems/
@@ -168,53 +161,28 @@ Yggdrasil ships with a curated set of optional skills. **These are starting poin
 │   ├── bragi-council-deliberation-pragmatist/
 │   ├── bragi-council-deliberation-humanist/
 │   └── bragi-council-deliberation-herald/
-├── architecture/                      # Mandatory skills
+├── architecture/
 │   ├── odin-architecture-workflow/
 │   ├── mimir-architecture-context/
 │   ├── kvasir-software-architecture/
 │   ├── heimdall-architecture-review/
 │   └── brokk-architecture-persistence/
-├── engineering/                       # Mandatory skills
+├── engineering/
 │   ├── odin-engineering-workflow/
 │   └── bragi-business-analysis/
-├── tdd/                               # Mandatory skills
+├── tdd/
 │   ├── odin-tdd-workflow/
 │   ├── mimir-tdd-context/
 │   ├── kvasir-tdd-planning/
 │   ├── brokk-test-driven-development/
 │   ├── brokk-tdd-commit/
 │   └── heimdall-tdd-review/
-├── bragi/                             # Optional skills (if accepted at install)
-│   ├── bragi-presentation-structuring/
-│   ├── bragi-question-formulation/
-│   └── bragi-tradeoff-communication/
-├── brokk/                             # Optional skills (if accepted at install)
-│   ├── brokk-documentation-writing/
-│   ├── brokk-git-usage/
-│   ├── brokk-software-engineering/
-│   └── brokk-system-prompts/
-├── heimdall/                          # Optional skills (if accepted at install)
-│   ├── heimdall-design-review/
-│   ├── heimdall-documentation-review/
-│   ├── heimdall-implementation-review/
-│   └── heimdall-system-prompt-review/
-├── kvasir/                            # Optional skills (if accepted at install)
-│   ├── kvasir-approach-evaluation/
-│   ├── kvasir-risk-assessment/
-│   └── kvasir-task-decomposition/
-└── mimir/                             # Optional skills (if accepted at install)
-    ├── mimir-architecture-visualization/
-    ├── mimir-codebase-analysis/
-    └── mimir-security-analysis/
+└── orchestration/
+    ├── odin-orchestration-patterns/
+    ├── odin-session-reuse/
+    ├── odin-failed-review-classification/
+    └── odin-mid-execution-consultation/
 ```
-
-**Available optional skills by agent:**
-
-- **Bragi:** Presentation structuring, Question formulation, Trade-off communication
-- **Brokk:** Documentation writing, Git usage, Software engineering, System prompts
-- **Heimdall:** Design review, Documentation review, Implementation review, System prompt review
-- **Kvasir:** Approach evaluation, Risk assessment, Task decomposition
-- **Mimir:** Architecture visualization, Codebase analysis, Security analysis
 
 ## Commands
 
@@ -274,7 +242,7 @@ Specialist skills (Mimir, Brokk, Heimdall, Kvasir, Bragi) are plain Markdown fil
    $CONFIG_BASE/skills/yggdrasil/<agent>/<agent>-<name>/SKILL.md
    ```
 
-    Mandatory skills live in the feature directories `research/`, `memories/`, `deliberation/`, `architecture/`, `engineering/`, and `tdd/`; optional skills install flat at `<agent>/<agent>-<name>/`.
+    Shipped skills live in the feature directories `research/`, `memories/`, `deliberation/`, `architecture/`, `engineering/`, `tdd/`, and `orchestration/`.
 
    where `<agent>` is one of `mimir`, `brokk`, `heimdall`, `kvasir`, `bragi`. The frontmatter requires `name` (must exactly match the directory name) and a one-line `description` phrased by role — never naming any agent:
 
@@ -285,7 +253,7 @@ Specialist skills (Mimir, Brokk, Heimdall, Kvasir, Bragi) are plain Markdown fil
    ---
    ```
 
-   Every skill Yggdrasil ships — mandatory feature-directory skills and optional per-agent bundles alike — uses the same five sections, in this relative order: `## Purpose`, `## When to Use`, `## Workflow`, `## Quality Criteria`, `## Anti-Patterns`. That is the framework's own internal convention, applied uniformly across the shipped skill set and enforced there by `scripts/validate.sh` (Check 2). It is not a requirement imposed on you: a skill you define for your own use may be structured however suits you — `validate.sh` only ever validates this repo's shipped skills, never one of yours.
+   Every skill Yggdrasil ships uses the same five sections, in this relative order: `## Purpose`, `## When to Use`, `## Workflow`, `## Quality Criteria`, `## Anti-Patterns`. That is the framework's own internal convention, applied uniformly across the shipped skill set and enforced there by `scripts/validate.sh` (Check 2). It is not a requirement imposed on you: a skill you define for your own use may be structured however suits you — `validate.sh` only ever validates this repo's shipped skills, never one of yours.
 
    If you do choose to follow the shipped convention — for consistency with the shipped set, or because you intend to contribute the skill back to the framework — then those five sections are a floor, not a ceiling. A skill **may** add further top-level sections when its domain genuinely calls for them — for example a `## Boundaries` section making operating limits explicit, or an `## Output Contract` section defining a structured handoff to the next step — provided all five mandatory sections remain present and keep their required relative order. Add such sections only when they carry real instruction; they are not a place for filler.
 
@@ -389,7 +357,7 @@ Odin also provides a **TDD workflow** that implements a bounded change test-firs
 
 ### Software Engineering
 
-Odin further provides a **Software Engineering workflow** for building a bounded objective as working, tested code. It decides an explicit shape up front — whether to analyze requirements, whether to decide architecture — then runs the [TDD workflow](#tdd) as a stage to implement test-first across one or more independently reviewed work packages. Use this when you want requirements pinned down and the design decided and reviewed before code is written, rather than implementing straight away. Every skill it uses — its own and the Architecture workflow's, which it runs as its architecture stage — is mandatory and installs unconditionally, so it depends on zero optional skills and behaves identically whichever optional skill sets you accepted or declined at install time.
+Odin further provides a **Software Engineering workflow** for building a bounded objective as working, tested code. It decides an explicit shape up front — whether to analyze requirements, whether to decide architecture — then runs the [TDD workflow](#tdd) as a stage to implement test-first across one or more independently reviewed work packages. Use this when you want requirements pinned down and the design decided and reviewed before code is written, rather than implementing straight away. Every skill it uses — its own and the Architecture workflow's, which it runs as its architecture stage — ships with the framework and installs unconditionally, so the workflow is always fully equipped on every install.
 
 **How it works:**
 

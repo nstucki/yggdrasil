@@ -169,12 +169,6 @@ DST_AGENTS="${DST_BASE}/agents/yggdrasil"
 DST_SKILLS="${DST_BASE}/skills/yggdrasil"
 DST_COMMANDS="${DST_BASE}/commands/yggdrasil"
 
-# Mandatory skill folders: everything inside installs unconditionally — the
-# always-installed commands and Odin's workflow/memory mechanisms depend on
-# these skills with no fallback (see README). Every other skills/ subdirectory
-# holds optional skills, gated by the prompt below.
-MANDATORY_SKILL_DIRS="research memories deliberation engineering architecture tdd orchestration"
-
 # ── Pre-flight checks ───────────────────────────────────────────────────────
 
 for dir in "$SRC_AGENTS" "$SRC_SKILLS" "$SRC_COMMANDS"; do
@@ -184,41 +178,9 @@ for dir in "$SRC_AGENTS" "$SRC_SKILLS" "$SRC_COMMANDS"; do
         exit 1
     fi
 done
-for feature in $MANDATORY_SKILL_DIRS; do
-    if [ ! -d "${SRC_SKILLS}/${feature}" ]; then
-        err "Mandatory skill folder not found: ${SRC_SKILLS}/${feature}"
-        err "The checkout looks incomplete or corrupted."
-        exit 1
-    fi
-done
-
-# ── Prompt to copy optional skills ──────────────────────────────────────────
-
-# Resolved BEFORE the merge warning and any writes, so a declined or failed
-# prompt never leaves a partial install and the warning reflects the answer.
-COPY_SKILLS=true
-if [ "$ASSUME_YES" != true ]; then
-    if ! [ -t 0 ]; then
-        err "Cannot prompt for skills: stdin is not a terminal (non-interactive run)."
-        err "Re-run with --yes (or -y/--force) to install non-interactively."
-        exit 1
-    fi
-    printf "${YELLOW}⚠️   Copy optional skills?${NC} [Y/n] "
-    read -r REPLY
-    case "$REPLY" in
-        n|N) COPY_SKILLS=false ;;
-        *) ;;
-    esac
-fi
-
-if [ "$COPY_SKILLS" != true ]; then
-    info "Skipping optional skills installation."
-fi
 
 # ── Check for existing files and prompt ─────────────────────────────────────
 
-# DST_SKILLS is checked unconditionally: mandatory skills install there even
-# when the optional-skills prompt is declined.
 needs_prompt=false
 for dir in "$DST_AGENTS" "$DST_COMMANDS" "$DST_SKILLS"; do
     if [ -d "$dir" ] && [ -n "$(ls -A "$dir" 2>/dev/null)" ]; then
@@ -318,19 +280,7 @@ list_source_files() {
 # paths.
 {
     list_source_files "$SRC_AGENTS" "agents/yggdrasil"
-    for feature in $MANDATORY_SKILL_DIRS; do
-        list_source_files "${SRC_SKILLS}/${feature}" "skills/yggdrasil/${feature}"
-    done
-    if [ "$COPY_SKILLS" = true ]; then
-        for src_dir in "${SRC_SKILLS}"/*/; do
-            [ -d "$src_dir" ] || continue
-            name=$(basename "$src_dir")
-            case " $MANDATORY_SKILL_DIRS " in
-                *" $name "*) continue ;;
-            esac
-            list_source_files "${SRC_SKILLS}/${name}" "skills/yggdrasil/${name}"
-        done
-    fi
+    list_source_files "$SRC_SKILLS" "skills/yggdrasil"
     list_source_files "$SRC_COMMANDS" "commands/yggdrasil"
 } | LC_ALL=C sort -u > "$INCOMING_FILE"
 
@@ -494,36 +444,12 @@ info "Copying agents to ${DST_AGENTS}…"
 cp -R "${SRC_AGENTS}/." "$DST_AGENTS/"
 ok "Agents installed."
 
-# ── Install mandatory skills (unconditional) ────────────────────────────────
+# ── Install skills ───────────────────────────────────────────────────────────
 
-info "Copying mandatory skills to ${DST_SKILLS}…"
-for feature in $MANDATORY_SKILL_DIRS; do
-    mkdir -p "${DST_SKILLS}/${feature}"
-    cp -R "${SRC_SKILLS}/${feature}/." "${DST_SKILLS}/${feature}/"
-done
-
-ok "Mandatory skills installed."
-
-if [ "$COPY_SKILLS" != true ]; then
-    warn "Note: the mandatory skills (research/, memories/, deliberation/, engineering/, architecture/, tdd/)"
-    warn "install regardless of your answer — Odin's workflows and the commands depend on them."
-fi
-
-# ── Install optional skills ─────────────────────────────────────────────────
-
-if [ "$COPY_SKILLS" = true ]; then
-    info "Copying optional skills to ${DST_SKILLS}…"
-    for src_dir in "${SRC_SKILLS}"/*/; do
-        [ -d "$src_dir" ] || continue
-        name=$(basename "$src_dir")
-        case " $MANDATORY_SKILL_DIRS " in
-            *" $name "*) continue ;;   # already installed above
-        esac
-        mkdir -p "${DST_SKILLS}/${name}"
-        cp -R "${src_dir}." "${DST_SKILLS}/${name}/"
-    done
-    ok "Optional skills installed."
-fi
+info "Copying skills to ${DST_SKILLS}…"
+mkdir -p "$DST_SKILLS"
+cp -R "${SRC_SKILLS}/." "$DST_SKILLS/"
+ok "Skills installed."
 
 # ── Install commands ────────────────────────────────────────────────────────
 
@@ -540,8 +466,4 @@ printf "\n"
 ok "Yggdrasil setup complete!"
 printf "    Agents → %s\n" "$DST_AGENTS"
 printf "    Commands → %s\n" "$DST_COMMANDS"
-if [ "$COPY_SKILLS" = true ]; then
-    printf "    Skills → %s\n" "$DST_SKILLS"
-else
-    printf "    Skills → %s (mandatory only; optional skipped)\n" "$DST_SKILLS"
-fi
+printf "    Skills → %s\n" "$DST_SKILLS"
