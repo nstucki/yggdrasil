@@ -75,7 +75,7 @@ Read-only structural validator that performs ten checks:
 5. **Subagent isolation** — Subagent prompts and skills don't reference other agents by name
 6. **Invariant markers (Odin doctrine, verdict block, forbidden grammar)** — Odin agent files contain invariant orchestration markers; the fenced `yggdrasil-verdict` block grammar is pinned in the Heimdall workflow template (its single definition site); and the forbidden internal-verdict grammar literals — read at run time from `scripts/forbidden-grammar.list`, their single source — must stay absent from the generator sources, the generated agents, and every skill file
 7. **Command files** — Command definitions have valid frontmatter (`agent` pinned to exactly `yggdrasil/odin-interactive`, `subagent: false`, no deprecated `subtask` key) and a non-empty template body
-8. **No license texts under skills/** — license files live in the repo-root `LICENSES/` directory, which `setup.sh` never copies
+8. **No license texts under skills/** — third-party license texts belong in the repo-root `LICENSES/` directory, which `setup.sh` never copies
 9. **Odin permission property** — the Odin preamble keeps its deny-all first rule, and no file-action (`read`/`edit`/`glob`/`grep`/`write`) rule with effect `allow` or `ask` may appear in the preamble template or in any generated Odin file: the orchestrator holds no file tools by design, so any such rule — any resource, allow or `ask` alike — fails, and the empty file-tool surface cannot silently reappear or widen
 10. **Memory entry-schema divergence guard** — the memory-curation skill's two ```yaml schema blocks are both structurally required and must be identical; a missing or extra block, an unterminated fence, or any difference between the two copies fails
 

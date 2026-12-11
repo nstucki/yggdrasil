@@ -1,7 +1,7 @@
 {
-  "_comment": { "note": "AC-7/8/9 scope Markdown linting to well-formed syntax. Prose and style linting is explicitly deferred by the requirements (Out of Scope 5; Deferred 2, which names line length and heading hierarchy). The rules below are therefore disabled; every other markdownlint rule stays active. Comment values are objects, not strings, because the markdownlint config schema constrains every non-$schema key to boolean or object." },
+  "_comment": { "note": "Markdown linting is scoped to well-formed syntax. Prose and style linting is deliberately deferred (line length and heading hierarchy). The rules below are therefore disabled; every other markdownlint rule stays active. Comment values are objects, not strings, because the markdownlint config schema constrains every non-$schema key to boolean or object." },
 
-  "_comment_deferred_prose_and_heading_style": { "note": "Deferred 2 - prose/style linting pending a style guide." },
+  "_comment_deferred_prose_and_heading_style": { "note": "Prose/style linting is deferred pending a style guide." },
   "MD013": false,
   "MD024": false,
   "MD026": false,

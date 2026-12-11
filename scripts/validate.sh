@@ -39,9 +39,9 @@
 #      in agents/odin-autonomous.md to guard invariant orchestration rules
 #      against accidental drops during template edits; the fenced
 #      `yggdrasil-verdict` block grammar must appear in the Heimdall
-#      workflow template (its single definition site, ADR-0004); and the
+#      workflow template (its single definition site); and the
 #      forbidden internal-verdict grammar literals — read at run time from
-#      scripts/forbidden-grammar.list, their single source (ADR-0005) —
+#      scripts/forbidden-grammar.list, their single source —
 #      must stay absent from the generator sources, the generated agents,
 #      and every skill file. A missing, unreadable, or empty source file
 #      is itself a validation failure.
@@ -634,7 +634,7 @@ check_isolation() {
 # template's rule wording changed without a corresponding marker-list update.
 #
 # The check also pins the fenced `yggdrasil-verdict` block grammar in the
-# Heimdall workflow template — the block's single definition site (ADR-0004):
+# Heimdall workflow template — the block's single definition site:
 # every Heimdall review report opens with exactly one such block, holding one
 # `Verdict:` line and one `Output:` line per reviewed output. Odin's doctrine
 # names the fence tag and states the handling rules without restating the
@@ -643,10 +643,9 @@ check_isolation() {
 # Finally, the check verifies the inverse: the quotable one-line
 # internal-verdict grammars (Deliverable/Kvasir/workflow-check formats) were
 # removed from the doctrine because they leaked into user-visible output as
-# copyable templates (ADR-0025 — a decision record since removed with
-# docs/architecture/; rationale restated here).
+# copyable templates.
 # Those literals live only in scripts/forbidden-grammar.list, their single
-# source, and are read here at run time (ADR-0005): a source edit reflects
+# source, and are read here at run time: a source edit reflects
 # on the next validation run with no second hand-edit, and a missing,
 # unreadable, or empty source file is itself a validation failure.
 # ---------------------------------------------------------------------------
@@ -682,20 +681,15 @@ check_parity_markers() {
     # Role Discipline — lexical verdict-syntax guardrail
     "never contain internal verdict syntax"
     #
-    # AC-55: Given doctrine that gates every dispatch (execution protocol,
-    # Deliverable Determination, the Kvasir Consultation Check, verdict
-    # handling, the Communication Policy), when slimming lands, then that
-    # doctrine remains in the always-loaded prompt body — none of it is
-    # moved to on-demand loading.
-    # Criterion text restated verbatim from the modernization task's
-    # requirements document (a gitignored task Workfile, not checked into
-    # this repo); US tags dropped. AC-58/AC-59 were defined but never
-    # referenced and are therefore omitted.
-    # Deliverable Determination — stay-list guard (AC-55): the internal
+    # Stay-list guard: doctrine that gates every dispatch (execution
+    # protocol, Deliverable Determination, the Kvasir Consultation Check,
+    # verdict handling, the Communication Policy) must remain in the
+    # always-loaded prompt body — none of it moves to on-demand loading.
+    # Deliverable Determination — stay-list guard: the internal
     # determination forcing function gates every task start; it stays in the
     # always-loaded body and must not become the slimming paydown source
     "forcing function, never surfaced"
-    # Kvasir Consultation Check — stay-list guard (AC-55): consultation is
+    # Kvasir Consultation Check — stay-list guard: consultation is
     # the default, the skip the exception — always-loaded dispatch-gating
     # doctrine
     "Consultation is the default"
@@ -703,7 +697,7 @@ check_parity_markers() {
     "Explicit language → invoke"
     "would split into two or more work packages"
     "load the workflow's skill before planning or dispatching anything"
-    # Execution — stay-list guard (AC-55): the execution protocol's
+    # Execution — stay-list guard: the execution protocol's
     # dependency-order discipline and its no-assumed-outcome hard rule gate
     # every dispatch; always-loaded
     "never assume an outcome"
@@ -713,7 +707,7 @@ check_parity_markers() {
     "never itself re-reviewed"
     "Pin the review baseline"
     "PASS-WITH-NOTES"
-    # Review Mechanics — verdict-block handling (ADR-0004): Odin's doctrine
+    # Review Mechanics — verdict-block handling: Odin's doctrine
     # names the fence tag (the grammar itself lives only in the Heimdall
     # workflow template — see the verdict-block pins below), re-tasks a
     # missing or malformed block instead of inferring a verdict from
@@ -730,9 +724,9 @@ check_parity_markers() {
     "no leaked internal-verdict syntax"
     # Failed Review Classification — its two markers (the disputed-findings
     # hard rule and the baseline-error doctrine) relocated with the doctrine
-    # to skills/orchestration/odin-failed-review-classification/SKILL.md
-    # (ADR-0007, decision D-2): enforced below against the skill file that
-    # now holds them, and enforced absent from the always-loaded Odin body.
+    # to skills/orchestration/odin-failed-review-classification/SKILL.md:
+    # enforced below against the skill file that now holds them, and
+    # enforced absent from the always-loaded Odin body.
     # Communication Policy — no silent degradation
     "undocumented abandonment"
     # Orchestration State — the pre-existing Workfile no-read rule: the
@@ -771,50 +765,14 @@ check_parity_markers() {
     "evidence trail"
     "rather than trusting the assertion"
     #
-    # AC-43: Given a Subtask brief that authorizes reading a peer
-    # Workfile, when the authorization is written, then it names the exact
-    # Workfile path, the review that passed it, and its verdict.
-    # AC-44: Given a brief with sanctioned inputs, when the dispatched
-    # specialist reads files in the task directory, then only the
-    # sanctioned Workfiles are permitted inputs — every other file there
-    # remains off-limits.
-    # AC-45: Given the brief-authoring doctrine, when Odin considers
-    # sanctioning a Workfile whose review has not passed or whose verdict
-    # is not yet recorded, then that Workfile cannot be named as an input.
-    # AC-46: Given the shipped prompts and skills after the change, when
-    # name-isolation validation runs, then it still fails on any subagent
-    # prompt or skill naming another agent — consumption contracts
-    # introduce no agent names anywhere.
-    # AC-47: Given the shipped templates, when the sanctioned-inputs
-    # doctrine is removed from the Odin template, then validation fails.
-    # AC-48: Given multiple homogeneous Brokk Subtask outputs, when Odin
-    # plans their reviews, then one batched Heimdall review may cover them
-    # with one sub-verdict per output, capped at 3 outputs per review
-    # session.
-    # AC-49: Given Brokk outputs that are not homogeneous, when Odin plans
-    # their reviews, then each output receives a dedicated review —
-    # batching does not apply.
-    # AC-50: Given the written criteria for the doubled-dispatch shape
-    # (one Heimdall dispatch serving as both Subtask Review and Final
-    # Review Gate), when a task's shape matches the criteria, then Odin
-    # applies the shape.
-    # AC-51: Given a task whose shape does not match the doubled-dispatch
-    # criteria, when Odin plans the reviews, then the Subtask Review and
-    # the Final Review Gate remain separate dispatches.
-    # AC-52: Given any completed Orchestration Task after the change, when
-    # the Deliverable is assembled, then it still passes the Final Review
-    # Gate before reaching the user — no batching or exemption shape
-    # removes the gate.
-    # Criterion text restated verbatim from the modernization task's
-    # requirements document (a gitignored task Workfile, not checked into
-    # this repo); US tags dropped. AC-58/AC-59 were defined but never
-    # referenced and are therefore omitted.
-    # Sanctioned inputs — the brief-clause consumption contract (ADR-0006):
-    # a nameless clause (no agent names — Check 5 holds that line, AC-46)
+    # Sanctioned inputs, review batching, and the doubled-dispatch shape —
+    # invariants pinned below.
+    # Sanctioned inputs — the brief-clause consumption contract:
+    # a nameless clause (no agent names — Check 5 holds that line)
     # naming exactly the permitted peer Workfiles, each with its review-gate
     # node and its passing verdict; only Workfiles whose passing review is
     # evidenced by Heimdall's review output may be named, and every other
-    # file in the task directory stays off-limits (AC-43, AC-44, AC-45, AC-47)
+    # file in the task directory stays off-limits
     "Sanctioned inputs"
     "read exactly these Workfiles"
     'review gate `<node id>`, verdict'
@@ -823,7 +781,6 @@ check_parity_markers() {
     # Review batching — the batchable class extends to homogeneous Brokk
     # sessions under the codified cap of 3 outputs per review session, one
     # sub-verdict per output; heterogeneous outputs are never batched
-    # (AC-48, AC-49)
     "homogeneous Brokk"
     "one sub-verdict per output"
     "capped at 3"
@@ -831,7 +788,7 @@ check_parity_markers() {
     # Doubled-dispatch shape — the written criteria: exactly one
     # implementation Subtask whose output is the entire Deliverable, with
     # no assembly step; every other shape keeps the two dispatches separate,
-    # and no Deliverable ever bypasses the gate (AC-50, AC-51, AC-52)
+    # and no Deliverable ever bypasses the gate
     "serves as both Subtask Review and Final Review Gate"
     "no assembly step"
     "two dispatches separate"
@@ -848,58 +805,28 @@ check_parity_markers() {
   done
 
   #
-  # AC-53: Given the total byte size of the eight generated agent files at
-  # the commit where the feature branch starts (baseline value recorded in
-  # the task workspace at branch point), when the same total is measured
-  # at the branch tip, then it is strictly smaller.
-  # AC-54: Given the mode-independent doctrine common to all three
-  # generated Odin files (267 lines per file today —
-  # agents/odin-interactive.md, read 2026-12-02), when the always-loaded
-  # common portion is measured at the branch tip against the same
-  # measurement at branch point, then it is strictly smaller.
-  # AC-56: Given doctrine relocated out of the always-loaded body, when a
-  # session needs it at the moment of use, then the session can load it on
-  # demand and the behavior it governs is unchanged.
-  # AC-57: Given doctrine that is currently restated across multiple
-  # shipped locations (prompts, skills, validator markers — e.g. review
-  # rules, per research §8.2), when the change lands, then each targeted
-  # restatement is single-sourced or divergence-guarded — none remains
-  # hand-synced in two places.
-  # AC-60: Given the ten validation checks that exist today, when the
-  # change lands, then all still run and pass — none is removed; the
-  # suite may only extend. Every doctrine invariant added by this work
-  # (ledger, verdict block, sanctioned inputs) carries a validator marker,
-  # and no existing invariant loses marker coverage. Markers may relocate
-  # with their doctrine when it moves to on-demand loading (decided
-  # 2026-12-02): the marker count may change, but no invariant's
-  # validator coverage drops.
-  # Criterion text restated verbatim from the modernization task's
-  # requirements document (a gitignored task Workfile, not checked into
-  # this repo); US tags dropped. AC-58/AC-59 were defined but never
-  # referenced and are therefore omitted.
-  # Relocated-doctrine skill pins (ADR-0007, decision D-2): Orchestration
-  # Patterns, Session Reuse, and Failed Review Classification move out of
-  # the always-loaded shared body into on-demand skills under the new
-  # mandatory skills/orchestration/ directory, each named by a one-line
-  # load trigger in the body at its moment of use. The doctrine's invariant
-  # markers relocate with it — the marker count may change, but no
-  # invariant's validator coverage drops (AC-56, AC-60). Enforced:
+  # Relocated-doctrine skill pins: Orchestration Patterns, Session Reuse,
+  # and Failed Review Classification live in on-demand skills under
+  # skills/orchestration/, each named by a one-line load trigger in the
+  # body at its moment of use. The doctrine's invariant markers relocate
+  # with it — the marker count may change, but no invariant's validator
+  # coverage drops. Enforced:
   #   (a) each relocated skill file exists;
   #   (b) each carries its relocated hard-rule marker (case-insensitive,
   #       fixed-string, against the skill file that now holds it);
   #   (c) the always-loaded body names each skill (the load trigger —
-  #       reachable on demand, AC-56);
+  #       reachable on demand);
   #   (d) the relocated doctrine is gone from the always-loaded Odin
   #       surface — a surviving copy would be a hand-synced restatement
-  #       (AC-57) and would pay nothing back (AC-53/AC-54); the body keeps
-  #       only the load trigger.
+  #       and would pay nothing back; the body keeps only the load
+  #       trigger.
   local orchestration_dir="$SKILLS_DIR/orchestration"
   local relocation_slugs='odin-orchestration-patterns odin-session-reuse odin-failed-review-classification'
   local reloc_slug reloc_skill_file
   for reloc_slug in $relocation_slugs; do
     reloc_skill_file="$orchestration_dir/$reloc_slug/SKILL.md"
     if [ ! -f "$reloc_skill_file" ]; then
-      fail_msg "$(rel "$reloc_skill_file"): relocated-doctrine skill not found — '$reloc_slug' must exist under skills/orchestration/ and carry the doctrine relocated from scripts/odin-generator/shared-body.template.md (fix: restore the file from git, or author it per ADR-0007; then re-run: bash scripts/validate.sh)"
+      fail_msg "$(rel "$reloc_skill_file"): relocated-doctrine skill not found — '$reloc_slug' must exist under skills/orchestration/ and carry the doctrine relocated from scripts/odin-generator/shared-body.template.md (fix: restore the file from git, or author it per the relocation contract above; then re-run: bash scripts/validate.sh)"
       FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
     fi
   done
@@ -917,7 +844,7 @@ check_parity_markers() {
     reloc_skill_file="$orchestration_dir/$reloc_slug/SKILL.md"
     [ -f "$reloc_skill_file" ] || continue
     if ! grep -iF "$reloc_marker" "$reloc_skill_file" >/dev/null 2>&1; then
-      fail_msg "$(rel "$reloc_skill_file"): missing relocated invariant marker: '$reloc_marker' (fix: restore the marked doctrine in this skill file — it relocated here from scripts/odin-generator/shared-body.template.md per ADR-0007, decision D-2; then re-run: bash scripts/validate.sh)"
+      fail_msg "$(rel "$reloc_skill_file"): missing relocated invariant marker: '$reloc_marker' (fix: restore the marked doctrine in this skill file — it relocated here from scripts/odin-generator/shared-body.template.md; then re-run: bash scripts/validate.sh)"
       FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
     fi
   done
@@ -943,13 +870,13 @@ check_parity_markers() {
     [ -f "$absence_file" ] || continue
     for reloc_marker in "${absence_markers[@]}"; do
       if grep -iF "$reloc_marker" "$absence_file" >/dev/null 2>&1; then
-        fail_msg "$(rel "$absence_file"): relocated-doctrine marker still present in the always-loaded body: '$reloc_marker' (fix: the doctrine relocated to skills/orchestration/ per ADR-0007 — keep only the one-line load trigger here; edit scripts/odin-generator/shared-body.template.md, then run: scripts/generate-odin-agents.sh)"
+        fail_msg "$(rel "$absence_file"): relocated-doctrine marker still present in the always-loaded body: '$reloc_marker' (fix: the doctrine relocated to skills/orchestration/ — keep only the one-line load trigger here; edit scripts/odin-generator/shared-body.template.md, then run: scripts/generate-odin-agents.sh)"
         FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
       fi
     done
   done
 
-  # Verdict-block grammar pins (ADR-0004): every Heimdall review report opens
+  # Verdict-block grammar pins: every Heimdall review report opens
   # with exactly one fenced `yggdrasil-verdict` block — one `Verdict:` line
   # (the conjunction for a multi-output review) and one `Output:` line per
   # reviewed output. The grammar is defined once, here in the Heimdall
@@ -976,16 +903,14 @@ check_parity_markers() {
     done
   fi
 
-  # Forbidden internal-verdict grammar (ADR-0005): the quotable one-line
+  # Forbidden internal-verdict grammar: the quotable one-line
   # internal-verdict grammars were removed from the doctrine because they
-  # leaked into user-visible output as copyable templates (ADR-0025 —
-  # a decision record since removed with docs/architecture/; rationale
-  # restated here). The literals live
-  # only in scripts/forbidden-grammar.list, their single source, and are
-  # read here at run time: a source edit reflects on the next validation
-  # run with no second hand-edit, and a missing, unreadable, or empty
-  # source file is itself a validation failure — the leak police can never
-  # silently run without its list.
+  # leaked into user-visible output as copyable templates. The literals
+  # live only in scripts/forbidden-grammar.list, their single source, and
+  # are read here at run time: a source edit reflects on the next
+  # validation run with no second hand-edit, and a missing, unreadable,
+  # or empty source file is itself a validation failure — the leak police
+  # can never silently run without its list.
   local forbidden_file="$SCRIPT_DIR/forbidden-grammar.list"
   local forbidden_markers=()
   local list_failed=0
@@ -1179,7 +1104,7 @@ check_skills_license() {
 # executive summaries) are enforced by capability, not instruction. No
 # read/edit/glob/grep/write rule — on any resource, with effect allow or
 # ask — may appear in the preamble template or in any generated Odin
-# file; the four deleted filename-scoped read/edit grants are the
+# file; any reintroduced filename-scoped read/edit grant is the
 # regression this guards against, and an ask rule opens a user-mediated
 # pathway deny-all would otherwise refuse, so it widens the boundary too.
 # The check fails when:
@@ -1235,8 +1160,8 @@ check_odin_permissions() {
 
   # (b): walk every rule of the preamble template and of each generated
   # Odin file. No file-action rule may carry a non-deny effect — any
-  # allow or ask re-opens a file-access pathway (the four deleted
-  # workspace-glob read/edit grants are the regression this guards
+  # allow or ask re-opens a file-access pathway (any reintroduced
+  # filename-scoped read/edit grant is the regression this guards
   # against); a deny can only narrow and is always accepted.
   local scan_file file_rules line action resource effect
   for scan_file in "$preamble" "$AGENTS_DIR"/odin-*.md; do

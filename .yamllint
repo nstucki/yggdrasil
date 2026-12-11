@@ -1,4 +1,4 @@
-# AC-10/11/12 scope YAML linting to well-formed syntax (indentation, quoting,
+# YAML linting is scoped to well-formed syntax (indentation, quoting,
 # key/value structure). The overrides below keep the tool on that scope.
 extends: default
 
@@ -7,8 +7,8 @@ ignore: |
   node_modules/
 
 rules:
-  # Line length is prose/style, explicitly deferred by the requirements
-  # (Deferred 2). The repository's YAML carries long explanatory comments.
+  # Line length is prose/style, deliberately out of scope.
+  # The repository's YAML carries long explanatory comments.
   line-length: disable
 
   # The repository's YAML files intentionally open with a comment banner

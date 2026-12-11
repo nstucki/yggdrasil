@@ -1,4 +1,4 @@
-# Forbidden internal-verdict grammar — the single source (ADR-0005).
+# Forbidden internal-verdict grammar — the single source.
 #
 # One literal per line; lines starting with '#' are comments and are
 # ignored. scripts/validate.sh (Check 6) reads this file at run time and
@@ -10,9 +10,7 @@
 # Provenance: these quotable one-line internal-verdict grammars (the
 # deliverable determination, the consultation-count forcing function, and
 # the workflow triggering lines) were removed from the doctrine because
-# they leaked into user-visible output as copyable templates (ADR-0025 —
-# a decision record since removed with docs/architecture/; rationale
-# restated here).
+# they leaked into user-visible output as copyable templates.
 Deliverable: response=
 substantive Subtasks=
 Deliberation check:
