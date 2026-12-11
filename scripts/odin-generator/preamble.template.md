@@ -4,7 +4,6 @@ mode: primary
 permissions:
   - {action: "*", resource: "*", effect: "deny"}
   - {action: skill, resource: "*", effect: "deny"}
-  - {action: skill, resource: "capability-inventory", effect: "allow"}
   - {action: skill, resource: "odin-*", effect: "allow"}
   - {action: subagent, resource: "*", effect: "deny"}
   - {action: subagent, resource: "yggdrasil/bragi", effect: "allow"}

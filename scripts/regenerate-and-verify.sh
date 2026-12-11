@@ -69,7 +69,7 @@ SUBAGENT_GENERATOR="$SCRIPT_DIR/generate-subagents.sh"
 VERIFY="$SCRIPT_DIR/verify.sh"
 
 # This entrypoint deliberately takes no options: it always regenerates
-# everything and runs the full suite (ADR-0010).
+# everything and runs the full suite.
 if [ "$#" -gt 0 ]; then
   printf 'Error: unexpected argument: %s (this entrypoint takes no options)\n' "$1" >&2
   printf 'Usage: regenerate-and-verify.sh\n' >&2
@@ -86,7 +86,7 @@ done
 # ---------------------------------------------------------------------------
 # Step 1: regenerate all generated outputs in place. The generators are the
 # only scripts that write to agents/; this entrypoint adds no write of its
-# own beyond invoking them (the contract boundary of ADR-0010).
+# own beyond invoking them (that is this entrypoint's contract boundary).
 # ---------------------------------------------------------------------------
 run_generator() {
   local script="$1"

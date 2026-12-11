@@ -1,5 +1,5 @@
 {
-  "_comment": "AC-22/23/24. Retry and timeout settings exist so transient rate limiting or a slow host produces a retry rather than a false build failure (NFR 6 idempotency, quality goal 2 low false-positive rate).",
+  "_comment": "Retry and timeout settings exist so transient rate limiting or a slow host produces a retry rather than a false build failure (idempotency; low false-positive rate).",
   "timeout": "20s",
   "retryOn429": true,
   "retryCount": 3,

@@ -41,7 +41,6 @@ permissions:
   - {action: grep, resource: "*", effect: "allow"}
   - {action: read, resource: "*", effect: "allow"}
   - {action: skill, resource: "*", effect: "deny"}
-  - {action: skill, resource: "capability-inventory", effect: "allow"}
   - {action: skill, resource: "kvasir-*", effect: "allow"}
   - {action: external_directory, resource: "*", effect: "deny"}
 ---

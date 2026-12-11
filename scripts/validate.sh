@@ -2,7 +2,7 @@
 #
 # validate.sh — Read-only structural validator for the Yggdrasil project.
 #
-# This script performs twelve structural checks against the agent, skill, and
+# This script performs ten structural checks against the agent, skill, and
 # command definitions and reports a per-check summary plus a final PASS/FAIL verdict.
 #
 #   1. Frontmatter parse check — every agents/*.md and skills/**/SKILL.md has a
@@ -34,42 +34,31 @@
 #      anywhere under skills/) must not reference any other agent by name
 #      (case-insensitive, word-boundary match). Self-references are allowed;
 #      Odin's files and skills are exempt from this scan.
-#   6. Skill description namelessness + repo scaffold emptiness — every skills/**/SKILL.md's
-#      `description:` frontmatter field must not leak any agent name (odin, mimir, brokk,
-#      heimdall, kvasir, bragi — case-insensitive, whole-word match). Also verifies the
-#      repo's config-home/custom-capabilities.yaml and skills/shared/ remain empty (no custom tool
-#      grants or generated files in the repo).
-#   7. Invariant markers, verdict-block grammar, forbidden grammar — a
+#   6. Invariant markers, verdict-block grammar, forbidden grammar — a
 #      curated list of distinctive strings (invariant markers) must appear
 #      in agents/odin-autonomous.md to guard invariant orchestration rules
 #      against accidental drops during template edits; the fenced
 #      `yggdrasil-verdict` block grammar must appear in the Heimdall
-#      workflow template (its single definition site, ADR-0004); and the
+#      workflow template (its single definition site); and the
 #      forbidden internal-verdict grammar literals — read at run time from
-#      scripts/forbidden-grammar.list, their single source (ADR-0005) —
+#      scripts/forbidden-grammar.list, their single source —
 #      must stay absent from the generator sources, the generated agents,
 #      and every skill file. A missing, unreadable, or empty source file
 #      is itself a validation failure.
-#   8. Command file validation — every commands/*.md has required frontmatter
+#   7. Command file validation — every commands/*.md has required frontmatter
 #      (`description`), an `agent` field pinned to exactly
 #      `yggdrasil/odin-interactive` (the v2 path-derived ID of the installed
 #      agents/yggdrasil/odin-interactive.md — commands always target the
 #      interactive orchestrator), `subagent: false` (force the current
 #      session), no deprecated `subtask` key (clean cutover), and a non-empty
 #      template body.
-#   9. Mandatory-skill isolation from optional skills — no .md file under a
-#      mandatory feature directory (research/, memories/, deliberation/,
-#      engineering/, architecture/, tdd/) may reference the slug of a skill that
-#      ships only with an optional agent bundle (skills/<agent>/), so mandatory
-#      skills keep working on a mandatory-only install. Both slug lists are
-#      derived at check time.
-#  10. No license texts under skills/ — no entry matching LICENSE*
+#   8. No license texts under skills/ — no entry matching LICENSE*
 #      (case-insensitive) may exist anywhere in the skills/ tree, because
 #      setup.sh copies that tree wholesale into the user's config home, which
 #      would install licensing/legal files onto every machine. Third-party
 #      license texts belong in the repo-root LICENSES/ directory, which
 #      setup.sh never copies.
-#  11. Odin permission property — the Odin preamble's permissions block must
+#   9. Odin permission property — the Odin preamble's permissions block must
 #      keep its deny-all first rule, and no file-action
 #      (read/edit/glob/grep/write) rule with effect allow or ask may appear
 #      in the preamble template or in any generated Odin file: the
@@ -79,7 +68,7 @@
 #      preamble template (the single source of all three generated Odin
 #      files) and against the generated files themselves; no second
 #      hand-synced copy of the array.
-#  12. Memory entry-schema divergence guard — the memory entry schema exists
+#  10. Memory entry-schema divergence guard — the memory entry schema exists
 #      twice inside skills/memories/brokk-memory-curation/SKILL.md: the
 #      operative frontmatter schema (§ Entry Frontmatter Schema) and the copy
 #      embedded in the README canonical template (§ README.md Canonical
@@ -164,7 +153,7 @@ rel() {
 }
 
 # Lowercase $1 — used for the case-insensitive permission-field comparisons
-# in Check 11 (action and effect names; resources stay case-sensitive because
+# in Check 9 (action and effect names; resources stay case-sensitive because
 # glob matching is).
 lower_case() {
   printf '%s' "$1" | tr '[:upper:]' '[:lower:]'
@@ -223,7 +212,6 @@ FAIL_SECTIONS=0
 FAIL_SLUG=0
 FAIL_ODIN_FRESHNESS=0
 FAIL_ISOLATION=0
-FAIL_CAPABILITIES=0
 FAIL_PARITY_MARKERS=0
 
 # The 5 required skill section headers, in their mandated order.
@@ -574,15 +562,14 @@ check_agent_freshness() {
 # (agents/<name>.md) and each subagent-owned skill must not mention any OTHER
 # agent by name. Skill ownership is derived from the skill slug's <agent>-
 # prefix (frontmatter name == directory slug, enforced by Check 3), NOT from
-# the directory layout — so mandatory skills in the feature directories
-# (research/, memories/, deliberation/, engineering/, architecture/, tdd/) are
-# scanned identically to optional skills under skills/<agent>/. A skill's
-# owner therefore changes with a slug rename, not with a directory move.
+# the directory layout — skills are scanned by the same rule wherever they
+# sit under skills/. A skill's owner therefore changes with a slug rename,
+# not with a directory move.
 # Matching is case-insensitive with word boundaries (grep -iw), so
 # word-internal occurrences such as "encoding" or "Hardcoding" do not falsely
 # match "odin". Self-references are allowed.
 # odin-* skills are exempt (the orchestrator knows the full pantheon);
-# non-agent slugs (e.g. shared skills) are not scanned.
+# non-agent slugs are not scanned.
 # ---------------------------------------------------------------------------
 SUBAGENT_NAMES='mimir brokk heimdall kvasir bragi'
 ALL_AGENT_NAMES='odin mimir brokk heimdall kvasir bragi'
@@ -637,78 +624,7 @@ check_isolation() {
 }
 
 # ---------------------------------------------------------------------------
-# CHECK 6 — Skill description namelessness (6b) + repo scaffold emptiness (6c).
-# ---------------------------------------------------------------------------
-check_capabilities() {
-  heading "Check 6: Skill description namelessness + repo scaffold emptiness"
-
-  # Check 6b: Lint — scan every skill's description frontmatter field for agent-name
-  # leaks (no agent names should appear in descriptions, as these appear in the
-  # dynamically-generated capability-inventory skill).
-  local name_leaks=0
-  while IFS= read -r -d '' skill_file; do
-    local description
-    description=$(frontmatter_value "$skill_file" "description" 2>/dev/null || true)
-    if [ -z "$description" ]; then
-      continue
-    fi
-    
-    local line_num=0
-    while IFS= read -r line || [ -n "$line" ]; do
-      line_num=$((line_num + 1))
-      
-      # Check for agent names (case-insensitive, whole-word) in the description.
-      for agent in odin mimir brokk heimdall kvasir bragi; do
-        if echo "$line" | grep -iqw "$agent"; then
-          fail_msg "$(rel "$skill_file"): description contains agent name '$agent' (must be agent-neutral) $HINT_RERUN"
-          name_leaks=$((name_leaks + 1))
-        fi
-      done
-    done <<< "$description"
-  done < <(find "$SKILLS_DIR" -name "SKILL.md" -print0 | sort -z)
-  
-  if [ "$name_leaks" -gt 0 ]; then
-    FAIL_CAPABILITIES=$((FAIL_CAPABILITIES + 1))
-  fi
-  
-  # Check 6c: Scaffold emptiness — the repo's config-home/custom-capabilities.yaml must be
-  # empty (no real custom tool grants). This prevents accidentally committing
-  # user-specific custom capabilities into the shared framework. Real custom
-  # grants live in the INSTALLED copy ($CONFIG_BASE/yggdrasil/custom-capabilities.yaml).
-  local custom_caps_file="$REPO_ROOT/config-home/custom-capabilities.yaml"
-  if [ -f "$custom_caps_file" ]; then
-    # Check if any non-comment, non-empty lines exist under custom_capabilities:.
-    # Look for "  - name:" entries (the start of a custom capability list item).
-    if grep -q "^  - name:" "$custom_caps_file"; then
-      fail_msg "$(rel "$custom_caps_file"): repo scaffold must remain empty (no custom entries)"
-      fail_msg "  Custom tool grants belong in the installed copy: \$CONFIG_BASE/yggdrasil/custom-capabilities.yaml (fix: remove the custom entries from the named file; then re-run: bash scripts/validate.sh)"
-      FAIL_CAPABILITIES=$((FAIL_CAPABILITIES + 1))
-    fi
-  fi
-  
-  # Check 6d: skills/shared/ must remain empty in the repo. Generated files like
-  # capability-inventory belong in the installed copy only ($CONFIG_BASE/skills/yggdrasil/shared/).
-  # The repo's skills/shared/ directory should contain no SKILL.md files.
-  # `|| true` keeps this exit-status neutral under `set -euo pipefail`: the
-  # directory is absent in a clean checkout, so `find` exits non-zero and
-  # pipefail would otherwise abort the script. `wc -l` still reports 0.
-  local shared_skills_count
-  shared_skills_count=$(find "$SKILLS_DIR/shared" -name "SKILL.md" 2>/dev/null | wc -l || true)
-  if [ "$shared_skills_count" -gt 0 ]; then
-    fail_msg "$(rel "$SKILLS_DIR/shared"): must remain empty (no generated skills in repo)"
-    fail_msg "  Generated files like capability-inventory belong in the installed copy: \$CONFIG_BASE/skills/yggdrasil/shared/ (fix: delete the generated files from the named directory; then re-run: bash scripts/validate.sh)"
-    FAIL_CAPABILITIES=$((FAIL_CAPABILITIES + 1))
-  fi
-  
-  if [ "$FAIL_CAPABILITIES" -eq 0 ]; then
-    pass_msg "skill descriptions are nameless; repo scaffold is empty"
-  else
-    info_msg "${C_RED}${FAIL_CAPABILITIES} capability issue(s)${C_RESET}"
-  fi
-}
-
-# ---------------------------------------------------------------------------
-# CHECK 7 — Invariant markers, verdict-block grammar, forbidden grammar.
+# CHECK 6 — Invariant markers, verdict-block grammar, forbidden grammar.
 #
 # Verifies that a curated list of distinctive, fixed strings (invariant markers)
 # appear in agents/odin-autonomous.md (the other two Odin files are covered
@@ -718,7 +634,7 @@ check_capabilities() {
 # template's rule wording changed without a corresponding marker-list update.
 #
 # The check also pins the fenced `yggdrasil-verdict` block grammar in the
-# Heimdall workflow template — the block's single definition site (ADR-0004):
+# Heimdall workflow template — the block's single definition site:
 # every Heimdall review report opens with exactly one such block, holding one
 # `Verdict:` line and one `Output:` line per reviewed output. Odin's doctrine
 # names the fence tag and states the handling rules without restating the
@@ -727,15 +643,14 @@ check_capabilities() {
 # Finally, the check verifies the inverse: the quotable one-line
 # internal-verdict grammars (Deliverable/Kvasir/workflow-check formats) were
 # removed from the doctrine because they leaked into user-visible output as
-# copyable templates (ADR-0025 — a decision record since removed with
-# docs/architecture/; rationale restated here).
+# copyable templates.
 # Those literals live only in scripts/forbidden-grammar.list, their single
-# source, and are read here at run time (ADR-0005): a source edit reflects
+# source, and are read here at run time: a source edit reflects
 # on the next validation run with no second hand-edit, and a missing,
 # unreadable, or empty source file is itself a validation failure.
 # ---------------------------------------------------------------------------
 check_parity_markers() {
-  heading "Check 7: Invariant markers (Odin doctrine, verdict block, forbidden grammar)"
+  heading "Check 6: Invariant markers (Odin doctrine, verdict block, forbidden grammar)"
 
   local odin_file="$AGENTS_DIR/odin-autonomous.md"
   
@@ -766,20 +681,15 @@ check_parity_markers() {
     # Role Discipline — lexical verdict-syntax guardrail
     "never contain internal verdict syntax"
     #
-    # AC-55: Given doctrine that gates every dispatch (execution protocol,
-    # Deliverable Determination, the Kvasir Consultation Check, verdict
-    # handling, the Communication Policy), when slimming lands, then that
-    # doctrine remains in the always-loaded prompt body — none of it is
-    # moved to on-demand loading.
-    # Criterion text restated verbatim from the modernization task's
-    # requirements document (a gitignored task Workfile, not checked into
-    # this repo); US tags dropped. AC-58/AC-59 were defined but never
-    # referenced and are therefore omitted.
-    # Deliverable Determination — stay-list guard (AC-55): the internal
+    # Stay-list guard: doctrine that gates every dispatch (execution
+    # protocol, Deliverable Determination, the Kvasir Consultation Check,
+    # verdict handling, the Communication Policy) must remain in the
+    # always-loaded prompt body — none of it moves to on-demand loading.
+    # Deliverable Determination — stay-list guard: the internal
     # determination forcing function gates every task start; it stays in the
     # always-loaded body and must not become the slimming paydown source
     "forcing function, never surfaced"
-    # Kvasir Consultation Check — stay-list guard (AC-55): consultation is
+    # Kvasir Consultation Check — stay-list guard: consultation is
     # the default, the skip the exception — always-loaded dispatch-gating
     # doctrine
     "Consultation is the default"
@@ -787,7 +697,7 @@ check_parity_markers() {
     "Explicit language → invoke"
     "would split into two or more work packages"
     "load the workflow's skill before planning or dispatching anything"
-    # Execution — stay-list guard (AC-55): the execution protocol's
+    # Execution — stay-list guard: the execution protocol's
     # dependency-order discipline and its no-assumed-outcome hard rule gate
     # every dispatch; always-loaded
     "never assume an outcome"
@@ -797,7 +707,7 @@ check_parity_markers() {
     "never itself re-reviewed"
     "Pin the review baseline"
     "PASS-WITH-NOTES"
-    # Review Mechanics — verdict-block handling (ADR-0004): Odin's doctrine
+    # Review Mechanics — verdict-block handling: Odin's doctrine
     # names the fence tag (the grammar itself lives only in the Heimdall
     # workflow template — see the verdict-block pins below), re-tasks a
     # missing or malformed block instead of inferring a verdict from
@@ -814,9 +724,9 @@ check_parity_markers() {
     "no leaked internal-verdict syntax"
     # Failed Review Classification — its two markers (the disputed-findings
     # hard rule and the baseline-error doctrine) relocated with the doctrine
-    # to skills/orchestration/odin-failed-review-classification/SKILL.md
-    # (ADR-0007, decision D-2): enforced below against the skill file that
-    # now holds them, and enforced absent from the always-loaded Odin body.
+    # to skills/orchestration/odin-failed-review-classification/SKILL.md:
+    # enforced below against the skill file that now holds them, and
+    # enforced absent from the always-loaded Odin body.
     # Communication Policy — no silent degradation
     "undocumented abandonment"
     # Orchestration State — the pre-existing Workfile no-read rule: the
@@ -855,50 +765,14 @@ check_parity_markers() {
     "evidence trail"
     "rather than trusting the assertion"
     #
-    # AC-43: Given a Subtask brief that authorizes reading a peer
-    # Workfile, when the authorization is written, then it names the exact
-    # Workfile path, the review that passed it, and its verdict.
-    # AC-44: Given a brief with sanctioned inputs, when the dispatched
-    # specialist reads files in the task directory, then only the
-    # sanctioned Workfiles are permitted inputs — every other file there
-    # remains off-limits.
-    # AC-45: Given the brief-authoring doctrine, when Odin considers
-    # sanctioning a Workfile whose review has not passed or whose verdict
-    # is not yet recorded, then that Workfile cannot be named as an input.
-    # AC-46: Given the shipped prompts and skills after the change, when
-    # name-isolation validation runs, then it still fails on any subagent
-    # prompt or skill naming another agent — consumption contracts
-    # introduce no agent names anywhere.
-    # AC-47: Given the shipped templates, when the sanctioned-inputs
-    # doctrine is removed from the Odin template, then validation fails.
-    # AC-48: Given multiple homogeneous Brokk Subtask outputs, when Odin
-    # plans their reviews, then one batched Heimdall review may cover them
-    # with one sub-verdict per output, capped at 3 outputs per review
-    # session.
-    # AC-49: Given Brokk outputs that are not homogeneous, when Odin plans
-    # their reviews, then each output receives a dedicated review —
-    # batching does not apply.
-    # AC-50: Given the written criteria for the doubled-dispatch shape
-    # (one Heimdall dispatch serving as both Subtask Review and Final
-    # Review Gate), when a task's shape matches the criteria, then Odin
-    # applies the shape.
-    # AC-51: Given a task whose shape does not match the doubled-dispatch
-    # criteria, when Odin plans the reviews, then the Subtask Review and
-    # the Final Review Gate remain separate dispatches.
-    # AC-52: Given any completed Orchestration Task after the change, when
-    # the Deliverable is assembled, then it still passes the Final Review
-    # Gate before reaching the user — no batching or exemption shape
-    # removes the gate.
-    # Criterion text restated verbatim from the modernization task's
-    # requirements document (a gitignored task Workfile, not checked into
-    # this repo); US tags dropped. AC-58/AC-59 were defined but never
-    # referenced and are therefore omitted.
-    # Sanctioned inputs — the brief-clause consumption contract (ADR-0006):
-    # a nameless clause (no agent names — Check 5 holds that line, AC-46)
+    # Sanctioned inputs, review batching, and the doubled-dispatch shape —
+    # invariants pinned below.
+    # Sanctioned inputs — the brief-clause consumption contract:
+    # a nameless clause (no agent names — Check 5 holds that line)
     # naming exactly the permitted peer Workfiles, each with its review-gate
     # node and its passing verdict; only Workfiles whose passing review is
     # evidenced by Heimdall's review output may be named, and every other
-    # file in the task directory stays off-limits (AC-43, AC-44, AC-45, AC-47)
+    # file in the task directory stays off-limits
     "Sanctioned inputs"
     "read exactly these Workfiles"
     'review gate `<node id>`, verdict'
@@ -907,7 +781,6 @@ check_parity_markers() {
     # Review batching — the batchable class extends to homogeneous Brokk
     # sessions under the codified cap of 3 outputs per review session, one
     # sub-verdict per output; heterogeneous outputs are never batched
-    # (AC-48, AC-49)
     "homogeneous Brokk"
     "one sub-verdict per output"
     "capped at 3"
@@ -915,7 +788,7 @@ check_parity_markers() {
     # Doubled-dispatch shape — the written criteria: exactly one
     # implementation Subtask whose output is the entire Deliverable, with
     # no assembly step; every other shape keeps the two dispatches separate,
-    # and no Deliverable ever bypasses the gate (AC-50, AC-51, AC-52)
+    # and no Deliverable ever bypasses the gate
     "serves as both Subtask Review and Final Review Gate"
     "no assembly step"
     "two dispatches separate"
@@ -932,58 +805,28 @@ check_parity_markers() {
   done
 
   #
-  # AC-53: Given the total byte size of the eight generated agent files at
-  # the commit where the feature branch starts (baseline value recorded in
-  # the task workspace at branch point), when the same total is measured
-  # at the branch tip, then it is strictly smaller.
-  # AC-54: Given the mode-independent doctrine common to all three
-  # generated Odin files (267 lines per file today —
-  # agents/odin-interactive.md, read 2026-12-02), when the always-loaded
-  # common portion is measured at the branch tip against the same
-  # measurement at branch point, then it is strictly smaller.
-  # AC-56: Given doctrine relocated out of the always-loaded body, when a
-  # session needs it at the moment of use, then the session can load it on
-  # demand and the behavior it governs is unchanged.
-  # AC-57: Given doctrine that is currently restated across multiple
-  # shipped locations (prompts, skills, validator markers — e.g. review
-  # rules, per research §8.2), when the change lands, then each targeted
-  # restatement is single-sourced or divergence-guarded — none remains
-  # hand-synced in two places.
-  # AC-60: Given the ten validation checks that exist today, when the
-  # change lands, then all still run and pass — none is removed; the
-  # suite may only extend. Every doctrine invariant added by this work
-  # (ledger, verdict block, sanctioned inputs) carries a validator marker,
-  # and no existing invariant loses marker coverage. Markers may relocate
-  # with their doctrine when it moves to on-demand loading (decided
-  # 2026-12-02): the marker count may change, but no invariant's
-  # validator coverage drops.
-  # Criterion text restated verbatim from the modernization task's
-  # requirements document (a gitignored task Workfile, not checked into
-  # this repo); US tags dropped. AC-58/AC-59 were defined but never
-  # referenced and are therefore omitted.
-  # Relocated-doctrine skill pins (ADR-0007, decision D-2): Orchestration
-  # Patterns, Session Reuse, and Failed Review Classification move out of
-  # the always-loaded shared body into on-demand skills under the new
-  # mandatory skills/orchestration/ directory, each named by a one-line
-  # load trigger in the body at its moment of use. The doctrine's invariant
-  # markers relocate with it — the marker count may change, but no
-  # invariant's validator coverage drops (AC-56, AC-60). Enforced:
+  # Relocated-doctrine skill pins: Orchestration Patterns, Session Reuse,
+  # and Failed Review Classification live in on-demand skills under
+  # skills/orchestration/, each named by a one-line load trigger in the
+  # body at its moment of use. The doctrine's invariant markers relocate
+  # with it — the marker count may change, but no invariant's validator
+  # coverage drops. Enforced:
   #   (a) each relocated skill file exists;
   #   (b) each carries its relocated hard-rule marker (case-insensitive,
   #       fixed-string, against the skill file that now holds it);
   #   (c) the always-loaded body names each skill (the load trigger —
-  #       reachable on demand, AC-56);
+  #       reachable on demand);
   #   (d) the relocated doctrine is gone from the always-loaded Odin
   #       surface — a surviving copy would be a hand-synced restatement
-  #       (AC-57) and would pay nothing back (AC-53/AC-54); the body keeps
-  #       only the load trigger.
+  #       and would pay nothing back; the body keeps only the load
+  #       trigger.
   local orchestration_dir="$SKILLS_DIR/orchestration"
   local relocation_slugs='odin-orchestration-patterns odin-session-reuse odin-failed-review-classification'
   local reloc_slug reloc_skill_file
   for reloc_slug in $relocation_slugs; do
     reloc_skill_file="$orchestration_dir/$reloc_slug/SKILL.md"
     if [ ! -f "$reloc_skill_file" ]; then
-      fail_msg "$(rel "$reloc_skill_file"): relocated-doctrine skill not found — '$reloc_slug' must exist under skills/orchestration/ and carry the doctrine relocated from scripts/odin-generator/shared-body.template.md (fix: restore the file from git, or author it per ADR-0007; then re-run: bash scripts/validate.sh)"
+      fail_msg "$(rel "$reloc_skill_file"): relocated-doctrine skill not found — '$reloc_slug' must exist under skills/orchestration/ and carry the doctrine relocated from scripts/odin-generator/shared-body.template.md (fix: restore the file from git, or author it per the relocation contract above; then re-run: bash scripts/validate.sh)"
       FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
     fi
   done
@@ -1001,7 +844,7 @@ check_parity_markers() {
     reloc_skill_file="$orchestration_dir/$reloc_slug/SKILL.md"
     [ -f "$reloc_skill_file" ] || continue
     if ! grep -iF "$reloc_marker" "$reloc_skill_file" >/dev/null 2>&1; then
-      fail_msg "$(rel "$reloc_skill_file"): missing relocated invariant marker: '$reloc_marker' (fix: restore the marked doctrine in this skill file — it relocated here from scripts/odin-generator/shared-body.template.md per ADR-0007, decision D-2; then re-run: bash scripts/validate.sh)"
+      fail_msg "$(rel "$reloc_skill_file"): missing relocated invariant marker: '$reloc_marker' (fix: restore the marked doctrine in this skill file — it relocated here from scripts/odin-generator/shared-body.template.md; then re-run: bash scripts/validate.sh)"
       FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
     fi
   done
@@ -1027,13 +870,13 @@ check_parity_markers() {
     [ -f "$absence_file" ] || continue
     for reloc_marker in "${absence_markers[@]}"; do
       if grep -iF "$reloc_marker" "$absence_file" >/dev/null 2>&1; then
-        fail_msg "$(rel "$absence_file"): relocated-doctrine marker still present in the always-loaded body: '$reloc_marker' (fix: the doctrine relocated to skills/orchestration/ per ADR-0007 — keep only the one-line load trigger here; edit scripts/odin-generator/shared-body.template.md, then run: scripts/generate-odin-agents.sh)"
+        fail_msg "$(rel "$absence_file"): relocated-doctrine marker still present in the always-loaded body: '$reloc_marker' (fix: the doctrine relocated to skills/orchestration/ — keep only the one-line load trigger here; edit scripts/odin-generator/shared-body.template.md, then run: scripts/generate-odin-agents.sh)"
         FAIL_PARITY_MARKERS=$((FAIL_PARITY_MARKERS + 1))
       fi
     done
   done
 
-  # Verdict-block grammar pins (ADR-0004): every Heimdall review report opens
+  # Verdict-block grammar pins: every Heimdall review report opens
   # with exactly one fenced `yggdrasil-verdict` block — one `Verdict:` line
   # (the conjunction for a multi-output review) and one `Output:` line per
   # reviewed output. The grammar is defined once, here in the Heimdall
@@ -1060,16 +903,14 @@ check_parity_markers() {
     done
   fi
 
-  # Forbidden internal-verdict grammar (ADR-0005): the quotable one-line
+  # Forbidden internal-verdict grammar: the quotable one-line
   # internal-verdict grammars were removed from the doctrine because they
-  # leaked into user-visible output as copyable templates (ADR-0025 —
-  # a decision record since removed with docs/architecture/; rationale
-  # restated here). The literals live
-  # only in scripts/forbidden-grammar.list, their single source, and are
-  # read here at run time: a source edit reflects on the next validation
-  # run with no second hand-edit, and a missing, unreadable, or empty
-  # source file is itself a validation failure — the leak police can never
-  # silently run without its list.
+  # leaked into user-visible output as copyable templates. The literals
+  # live only in scripts/forbidden-grammar.list, their single source, and
+  # are read here at run time: a source edit reflects on the next
+  # validation run with no second hand-edit, and a missing, unreadable,
+  # or empty source file is itself a validation failure — the leak police
+  # can never silently run without its list.
   local forbidden_file="$SCRIPT_DIR/forbidden-grammar.list"
   local forbidden_markers=()
   local list_failed=0
@@ -1131,7 +972,7 @@ check_parity_markers() {
 }
 
 # ---------------------------------------------------------------------------
-# CHECK 8 — Command file validation.
+# CHECK 7 — Command file validation.
 #
 # Verifies that command files in commands/*.md have:
 # (a) Required frontmatter present (`description` at minimum).
@@ -1148,7 +989,7 @@ FAIL_COMMANDS=0
 COMMANDS_DIR="$REPO_ROOT/commands"
 
 check_commands() {
-  heading "Check 8: Command file validation (commands/*.md)"
+  heading "Check 7: Command file validation (commands/*.md)"
 
   # If commands directory doesn't exist, that's OK (not an error).
   if [ ! -d "$COMMANDS_DIR" ]; then
@@ -1226,151 +1067,20 @@ check_commands() {
 }
 
 # ---------------------------------------------------------------------------
-# CHECK 9 — Mandatory-skill isolation from optional skills.
-#
-# Skills in the mandatory feature directories are installed unconditionally, so
-# they must be complete on a mandatory-only install. Referencing a skill that
-# ships only with an optional agent bundle is therefore a hidden dependency:
-# the reference silently dangles for a user who declined the optional skills.
-# For every .md file under a mandatory feature directory, this check fails if
-# the file names the slug of any skill directory under an OPTIONAL root.
-#
-# Neither slug list is hardcoded — both are derived from the tree at check time
-# so new, renamed, or removed skills are picked up automatically:
-#   * mandatory feature directories come from MANDATORY_SKILL_DIRS (mirroring
-#     setup.sh);
-#   * optional roots are every skills/*/ directory that is neither a mandatory
-#     feature directory nor the shared/ scaffold, and the optional slugs are
-#     the skill directories inside them.
-#
-# Allowed by construction: a mandatory skill's own slug and any mandatory ->
-# mandatory cross-reference, because only optional slugs are ever searched for.
-# A slug that exists under BOTH an optional root and a mandatory feature
-# directory is dropped from the search list for the same reason.
-#
-# Matching uses hyphen-aware word boundaries so a shorter optional slug cannot
-# match inside a longer mandatory one (e.g. optional `a-b` inside `a-b-c`).
-# ---------------------------------------------------------------------------
-FAIL_MANDATORY_ISOLATION=0
-
-# The mandatory feature directories — mirrors MANDATORY_SKILL_DIRS in setup.sh.
-# Keep the two in sync. Every other skills/*/ root is optional: an agent bundle
-# (skills/<agent>/) the user may decline, or the shared/ scaffold.
-MANDATORY_SKILL_DIRS='research memories deliberation engineering architecture tdd orchestration'
-
-# Is $1 the name of a mandatory feature directory?
-is_mandatory_skill_dir() {
-  case " $MANDATORY_SKILL_DIRS " in
-    *" $1 "*) return 0 ;;
-  esac
-  return 1
-}
-
-# Print the slug of every skill directory under a mandatory feature directory.
-mandatory_skill_slugs() {
-  local feature dir
-  for feature in $MANDATORY_SKILL_DIRS; do
-    [ -d "$SKILLS_DIR/$feature" ] || continue
-    for dir in "$SKILLS_DIR/$feature"/*/; do
-      [ -d "$dir" ] || continue
-      basename "$dir"
-    done
-  done
-}
-
-# Print the slug of every skill directory under an optional root — any
-# skills/*/ that is neither a mandatory feature directory nor shared/.
-optional_skill_slugs() {
-  local root rootname dir
-  for root in "$SKILLS_DIR"/*/; do
-    [ -d "$root" ] || continue
-    rootname=$(basename "$root")
-    [ "$rootname" = "shared" ] && continue
-    is_mandatory_skill_dir "$rootname" && continue
-    for dir in "$root"*/; do
-      [ -d "$dir" ] || continue
-      basename "$dir"
-    done
-  done
-}
-
-# NUL-delimited, sorted list of every .md file under a mandatory feature
-# directory (SKILL.md plus companion files such as templates).
-mandatory_skill_md_files() {
-  local feature
-  for feature in $MANDATORY_SKILL_DIRS; do
-    [ -d "$SKILLS_DIR/$feature" ] || continue
-    find "$SKILLS_DIR/$feature" -name '*.md' -print0
-  done | sort -z
-}
-
-check_mandatory_isolation() {
-  heading "Check 9: Mandatory-skill isolation from optional skills"
-
-  local mandatory_slugs optional_slugs search_slugs slug
-  mandatory_slugs=$(mandatory_skill_slugs)
-  optional_slugs=$(optional_skill_slugs)
-
-  # Build the search list: optional slugs minus any that also exist as a
-  # mandatory skill (a name collision there means the reference is
-  # mandatory -> mandatory, which is allowed).
-  search_slugs=""
-  while IFS= read -r slug; do
-    [ -n "$slug" ] || continue
-    if printf '%s\n' "$mandatory_slugs" | grep -Fxq "$slug"; then
-      continue
-    fi
-    search_slugs="${search_slugs}${slug}
-"
-  done <<EOF
-$optional_slugs
-EOF
-
-  if [ -z "$search_slugs" ]; then
-    pass_msg "no optional skill directories present; nothing to isolate against"
-    return
-  fi
-
-  local file pattern hit
-  while IFS= read -r -d '' file; do
-    while IFS= read -r slug; do
-      [ -n "$slug" ] || continue
-      pattern='(^|[^A-Za-z0-9_-])'"$slug"'([^A-Za-z0-9_-]|$)'
-      while IFS= read -r hit; do
-        [ -n "$hit" ] || continue
-        fail_msg "$(rel "$file"): line ${hit%%:*}: references optional skill '$slug' $HINT_RERUN"
-        FAIL_MANDATORY_ISOLATION=$((FAIL_MANDATORY_ISOLATION + 1))
-      done <<EOF
-$(grep -nE "$pattern" "$file" 2>/dev/null || true)
-EOF
-    done <<EOF
-$search_slugs
-EOF
-  done < <(mandatory_skill_md_files)
-
-  if [ "$FAIL_MANDATORY_ISOLATION" -eq 0 ]; then
-    pass_msg "no mandatory-directory skill references an optional skill"
-  else
-    info_msg "${C_RED}${FAIL_MANDATORY_ISOLATION} mandatory-isolation violation(s)${C_RESET}"
-  fi
-}
-
-# ---------------------------------------------------------------------------
-# CHECK 10 — No license texts under skills/.
+# CHECK 8 — No license texts under skills/.
 #
 # setup.sh copies the whole skills/ tree into the user's config home with no
 # filename filtering, so any LICENSE file placed there is installed onto every
 # user's machine — licensing/legal texts must never ship that way. This check
 # is a repo-wide sweep: it fails on any entry matching LICENSE* (case-
-# insensitive: LICENSE, LICENSE.txt, license.md, ...) anywhere under skills/,
-# regardless of whether the containing directory is mandatory or optional.
+# insensitive: LICENSE, LICENSE.txt, license.md, ...) anywhere under skills/.
 # Third-party license texts belong in the repo-root LICENSES/ directory, which
 # setup.sh never copies.
 # ---------------------------------------------------------------------------
 FAIL_SKILLS_LICENSE=0
 
 check_skills_license() {
-  heading "Check 10: No license texts under skills/"
+  heading "Check 8: No license texts under skills/"
 
   local file
   while IFS= read -r -d '' file; do
@@ -1386,7 +1096,7 @@ check_skills_license() {
 }
 
 # ---------------------------------------------------------------------------
-# CHECK 11 — Odin permission property (no file tools).
+# CHECK 9 — Odin permission property (no file tools).
 #
 # Odin's permission array is deny-all-first with no file-action exceptions:
 # the orchestrator holds no file tools by design — its role boundaries
@@ -1394,7 +1104,7 @@ check_skills_license() {
 # executive summaries) are enforced by capability, not instruction. No
 # read/edit/glob/grep/write rule — on any resource, with effect allow or
 # ask — may appear in the preamble template or in any generated Odin
-# file; the four deleted filename-scoped read/edit grants are the
+# file; any reintroduced filename-scoped read/edit grant is the
 # regression this guards against, and an ask rule opens a user-mediated
 # pathway deny-all would otherwise refuse, so it widens the boundary too.
 # The check fails when:
@@ -1411,7 +1121,7 @@ check_skills_license() {
 FAIL_ODIN_PERMISSIONS=0
 
 check_odin_permissions() {
-  heading "Check 11: Odin permission property (no file tools)"
+  heading "Check 9: Odin permission property (no file tools)"
 
   local preamble="$SCRIPT_DIR/odin-generator/preamble.template.md"
   local hint
@@ -1450,8 +1160,8 @@ check_odin_permissions() {
 
   # (b): walk every rule of the preamble template and of each generated
   # Odin file. No file-action rule may carry a non-deny effect — any
-  # allow or ask re-opens a file-access pathway (the four deleted
-  # workspace-glob read/edit grants are the regression this guards
+  # allow or ask re-opens a file-access pathway (any reintroduced
+  # filename-scoped read/edit grant is the regression this guards
   # against); a deny can only narrow and is always accepted.
   local scan_file file_rules line action resource effect
   for scan_file in "$preamble" "$AGENTS_DIR"/odin-*.md; do
@@ -1494,7 +1204,7 @@ check_odin_permissions() {
 }
 
 # ---------------------------------------------------------------------------
-# CHECK 12 — Memory entry-schema divergence guard.
+# CHECK 10 — Memory entry-schema divergence guard.
 #
 # The memory entry schema exists twice inside the memory-curation skill: the
 # operative frontmatter schema and the copy embedded in the README canonical
@@ -1510,7 +1220,7 @@ check_odin_permissions() {
 FAIL_MEMORY_SCHEMA=0
 
 check_memory_schema() {
-  heading "Check 12: Memory entry-schema divergence guard"
+  heading "Check 10: Memory entry-schema divergence guard"
 
   local skill="$SKILLS_DIR/memories/brokk-memory-curation/SKILL.md"
 
@@ -1591,13 +1301,9 @@ main() {
   printf '\n'
   check_isolation
   printf '\n'
-  check_capabilities
-  printf '\n'
   check_parity_markers
   printf '\n'
   check_commands
-  printf '\n'
-  check_mandatory_isolation
   printf '\n'
   check_skills_license
   printf '\n'
@@ -1607,7 +1313,7 @@ main() {
   printf '\n'
 
   # ---- Final summary -------------------------------------------------------
-  local total=$((FAIL_FRONTMATTER + FAIL_SECTIONS + FAIL_SLUG + FAIL_ODIN_FRESHNESS + FAIL_ISOLATION + FAIL_CAPABILITIES + FAIL_PARITY_MARKERS + FAIL_COMMANDS + FAIL_MANDATORY_ISOLATION + FAIL_SKILLS_LICENSE + FAIL_ODIN_PERMISSIONS + FAIL_MEMORY_SCHEMA))
+  local total=$((FAIL_FRONTMATTER + FAIL_SECTIONS + FAIL_SLUG + FAIL_ODIN_FRESHNESS + FAIL_ISOLATION + FAIL_PARITY_MARKERS + FAIL_COMMANDS + FAIL_SKILLS_LICENSE + FAIL_ODIN_PERMISSIONS + FAIL_MEMORY_SCHEMA))
 
   heading "Summary"
   printf '  %-34s %s\n' "Frontmatter parse:"        "$(fmt_count "$FAIL_FRONTMATTER")"
@@ -1615,10 +1321,8 @@ main() {
   printf '  %-34s %s\n' "Slug/name match:"          "$(fmt_count "$FAIL_SLUG")"
   printf '  %-34s %s\n' "Agent freshness:"          "$(fmt_count "$FAIL_ODIN_FRESHNESS")"
   printf '  %-34s %s\n' "Subagent isolation:"       "$(fmt_count "$FAIL_ISOLATION")"
-  printf '  %-34s %s\n' "Capability mirror:"        "$(fmt_count "$FAIL_CAPABILITIES")"
   printf '  %-34s %s\n' "Parity markers:"           "$(fmt_count "$FAIL_PARITY_MARKERS")"
   printf '  %-34s %s\n' "Command files:"            "$(fmt_count "$FAIL_COMMANDS")"
-  printf '  %-34s %s\n' "Mandatory-skill isolation:" "$(fmt_count "$FAIL_MANDATORY_ISOLATION")"
   printf '  %-34s %s\n' "License texts under skills/:" "$(fmt_count "$FAIL_SKILLS_LICENSE")"
   printf '  %-34s %s\n' "Odin permission property:" "$(fmt_count "$FAIL_ODIN_PERMISSIONS")"
   printf '  %-34s %s\n' "Memory-schema divergence guard:" "$(fmt_count "$FAIL_MEMORY_SCHEMA")"

@@ -41,7 +41,6 @@ permissions:
   - {action: grep, resource: "*", effect: "allow"}
   - {action: read, resource: "*", effect: "allow"}
   - {action: skill, resource: "*", effect: "deny"}
-  - {action: skill, resource: "capability-inventory", effect: "allow"}
   - {action: skill, resource: "kvasir-*", effect: "allow"}
   - {action: external_directory, resource: "*", effect: "deny"}
 ---
@@ -104,9 +103,8 @@ Yggdrasil Memory (`.yggdrasil-memory/`, rooted at the session working directory)
 ## Workflow
 
 1. Receive the task description and any research context from the requesting agent.
-2. At the start of planning, load the `capability-inventory` skill and treat it as the authoritative inventory of specialist role capabilities; do not assume capabilities beyond it.
-3. Produce the output the brief calls for:
+2. Produce the output the brief calls for:
    - Planning briefs: develop an actionable plan — decompose the task, identify dependencies, and recommend an execution sequence with options and trade-offs.
    - Advisory briefs: deliver a reasoned assessment — options, trade-offs, risks, and a justified recommendation.
-4. Write your complete output to the designated Workfile path if one is specified.
-5. Report the Workfile path plus a short executive summary to the requesting agent.
+3. Write your complete output to the designated Workfile path if one is specified.
+4. Report the Workfile path plus a short executive summary to the requesting agent.
